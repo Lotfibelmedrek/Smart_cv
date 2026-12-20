@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Smart CV Matcher DZ
 
-## Getting Started
+Plateforme d'employabilité pour les étudiants et jeunes diplômés en informatique en Algérie :
+analyse de CV, matching sémantique avec des offres réelles, CV sur-mesure, simulateur d'entretien
+et observatoire du marché tech local.
 
-First, run the development server:
+**Démo en ligne :** https://smart-cv-tau-olive.vercel.app
+
+## Fonctionnalités
+
+| Fonctionnalité | Description |
+| --- | --- |
+| Analyse de CV | Upload PDF (≤ 10 Mo), extraction du profil et score d'employabilité (n8n ou mode démo `mock`). |
+| Offres d'emploi (`/jobs`) | 40 offres tech algériennes (Alger, Oran, Constantine…), filtres wilaya / niveau / contrat, salaires en DZD. |
+| Matching sémantique | Embeddings du CV et des offres (vecteurs 1536 dims, similarité cosinus) + couverture des compétences. Chaque score est expliqué. |
+| CV sur-mesure (`/tailor`) | Réécriture du CV pour une offre (accroche, points forts, mots-clés ATS), score ATS avant/après, lettre de motivation, export PDF. |
+| Simulateur d'entretien (`/interview`) | Questions générées depuis le poste et les compétences, réponses texte ou dictée vocale, feedback STAR, score et rapport PDF. |
+| Observatoire marché (`/market-trends`) | Statistiques calculées en temps réel : top compétences, salaires par niveau et wilaya, recruteurs, contrats. |
+| Compte & historique | Inscription / connexion (scrypt + sessions HMAC), historique des analyses, suppression. |
+| Qualité | Tests unitaires Vitest, CI GitHub Actions, rate limiting, SEO (métadonnées, `robots.txt`, `sitemap.xml`). |
+
+## Stack
+
+- **Next.js 14** (App Router) + TypeScript + Tailwind CSS + shadcn/ui
+- **PostgreSQL** (Supabase en production) via `pg` — fallback fichiers JSON en dev sans base
+- **Vitest** pour les tests, **GitHub Actions** pour la CI
+- Déploiement **Vercel** (ou Docker + Caddy sur VPS, voir `DEPLOYMENT.md`)
+
+## Démarrage local
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env      # ajuste les variables si besoin
+npm run dev               # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sans `DATABASE_URL`, l'application fonctionne en mode fichiers (`.history.json` + `db/seed-jobs.json`).
+Avec une base PostgreSQL, les tables et les 40 offres de démonstration sont créées automatiquement
+au premier appel.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Variables d'environnement
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Obligatoire | Rôle |
+| --- | --- | --- |
+| `DATABASE_URL` | non (prod : oui) | Chaîne de connexion PostgreSQL (Supabase pooler). |
+| `AUTH_SESSION_SECRET` | oui en prod | Clé de signature des cookies de session. |
+| `N8N_WEBHOOK_URL` | non | URL du workflow n8n d'analyse ; `mock` pour le mode démo. |
+| `OPENAI_API_KEY` | non | Optionnel : améliore la rédaction du CV sur-mesure. Sinon générateur local. |
+| `NEXT_PUBLIC_SITE_URL` | non | URL publique pour le sitemap / Open Graph. |
 
-## Learn More
+## Scripts
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run dev        # serveur de développement
+npm run build      # build de production
+npm run start      # serveur de production
+npm run lint       # ESLint
+npm test           # tests unitaires Vitest
+npx tsc --noEmit   # vérification TypeScript
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## API principale
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Route | Méthode | Description |
+| --- | --- | --- |
+| `/api/analyze-cv` | POST | Analyse un CV PDF (rate limit : 12 / 10 min / IP). |
+| `/api/jobs` | GET | Liste les offres avec filtres `q`, `wilaya`, `level`, `contract`, `skill`. |
+| `/api/jobs/stats` | GET | Statistiques de l'observatoire du marché. |
+| `/api/jobs/match` | POST | Classe les offres selon un profil (`skills`, `level`, `targetRole`…). |
+| `/api/cv/tailor` | POST | Génère le CV sur-mesure + lettre pour une offre. |
+| `/api/interview/questions` | POST | Génère les questions d'entretien. |
+| `/api/interview/evaluate` | POST | Évalue une réponse (score, points forts, axes d'amélioration). |
+| `/api/auth/*`, `/api/history*` | — | Authentification et historique. |
 
-## Deploy on Vercel
+## Déploiement
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Voir [`DEPLOYMENT.md`](DEPLOYMENT.md) pour Vercel + Supabase (recommandé) et Docker/VPS.

@@ -9,6 +9,7 @@ import {
   normalizeEmail,
   toAuthUser,
 } from "@/lib/auth";
+import { checkRateLimit, getClientIp, rateLimitHeaders } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -28,6 +29,15 @@ function cleanText(value: unknown) {
 
 export async function POST(request: NextRequest) {
   try {
+    const limit = checkRateLimit(`auth:signup:${getClientIp(request)}`, 10, 60 * 60 * 1000);
+
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Trop de créations de compte depuis cette adresse. Réessayez plus tard." },
+        { status: 429, headers: rateLimitHeaders(limit) }
+      );
+    }
+
     const payload = (await request.json()) as SignupPayload;
 
     const fullName = cleanText(payload.fullName);

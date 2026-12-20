@@ -8,6 +8,7 @@ import {
   normalizeEmail,
   toAuthUser,
 } from "@/lib/auth";
+import { checkRateLimit, getClientIp, rateLimitHeaders } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -22,6 +23,15 @@ function cleanText(value: unknown) {
 
 export async function POST(request: NextRequest) {
   try {
+    const limit = checkRateLimit(`auth:login:${getClientIp(request)}`, 15, 10 * 60 * 1000);
+
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Trop de tentatives de connexion. Réessayez dans quelques minutes." },
+        { status: 429, headers: rateLimitHeaders(limit) }
+      );
+    }
+
     const payload = (await request.json()) as LoginPayload;
 
     const email = normalizeEmail(cleanText(payload.email));

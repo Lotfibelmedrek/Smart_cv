@@ -12,7 +12,9 @@ import { cn } from "@/lib/utils";
 const links = [
   { label: "Home", href: "/" },
   { label: "CV Analysis", href: "/cv-analysis" },
-  { label: "Profile", href: "/profile" },
+  { label: "Jobs", href: "/jobs" },
+  { label: "CV sur-mesure", href: "/tailor" },
+  { label: "Entretien", href: "/interview" },
   { label: "Market Trends", href: "/market-trends" },
   { label: "Premium", href: "/premium" },
 ];
@@ -40,6 +42,11 @@ export function Navbar() {
 
   const isCvAnalysisActive =
     pathname.startsWith("/cv-analysis") || pathname === "/results" || pathname === "/upload";
+
+  const isLinkActive = (href: string) =>
+    href === "/cv-analysis"
+      ? isCvAnalysisActive
+      : pathname === href || pathname.startsWith(`${href}/`);
 
   useEffect(() => {
     setMounted(true);
@@ -106,10 +113,9 @@ export function Navbar() {
           Smart CV Matcher DZ
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 xl:flex">
           {links.map((link) => {
-            const isActive =
-              link.href === "/cv-analysis" ? isCvAnalysisActive : pathname === link.href;
+            const isActive = isLinkActive(link.href);
 
             if (link.href === "/cv-analysis") {
               return (
@@ -215,10 +221,9 @@ export function Navbar() {
         </div>
       </div>
 
-      <nav className="dotted-grid flex items-center gap-2 overflow-x-auto border-t border-border/70 px-4 py-3 md:hidden">
+      <nav className="dotted-grid flex items-center gap-2 overflow-x-auto border-t border-border/70 px-4 py-3 xl:hidden">
         {links.map((link) => {
-          const isActive =
-            link.href === "/cv-analysis" ? isCvAnalysisActive : pathname === link.href;
+          const isActive = isLinkActive(link.href);
 
           return (
             <Link

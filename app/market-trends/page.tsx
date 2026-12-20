@@ -1,212 +1,338 @@
-import { ArrowUpRight, Lightbulb, MapPin } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  BarChart3,
+  BriefcaseBusiness,
+  Building2,
+  Lightbulb,
+  MapPin,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 
 import { PageTransition } from "@/components/layout/PageTransition";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getMarketStats } from "@/lib/jobs-store";
 import { cn } from "@/lib/utils";
 
-const hiringCompanies = [
-  {
-    name: "Yassir",
-    openRoles: 42,
-    badge: "YA",
-    tone: "bg-slate-100 text-slate-900 dark:bg-slate-200 dark:text-slate-900",
-  },
-  {
-    name: "Ooredoo",
-    openRoles: 18,
-    badge: "OR",
-    tone: "bg-red-500 text-white",
-  },
-  {
-    name: "Djezzy",
-    openRoles: 12,
-    badge: "DZ",
-    tone: "bg-yellow-400 text-slate-900",
-  },
-  {
-    name: "Ouedkniss",
-    openRoles: 25,
-    badge: "OK",
-    tone: "bg-blue-500 text-white",
-  },
-];
+export const dynamic = "force-dynamic";
 
-const salaryBenchmarks = [
-  { region: "Algiers Metropole", range: "240k - 450k DZD", width: "92%" },
-  { region: "Oran Coastal Hub", range: "180k - 320k DZD", width: "76%" },
-  { region: "Constantine Tech Park", range: "160k - 280k DZD", width: "63%" },
-  { region: "Ouargla Energy Sector", range: "200k - 380k DZD", width: "84%" },
-];
+const numberFormatter = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 
-const trendingSkills = [
-  "Machine Learning",
-  "Docker",
-  "Tailwind CSS",
-  "Python 3.12",
-  "AWS Lambda",
-  "Flutter",
-  "Solidity",
-  "GoLang",
-  "Kubernetes",
-  "PostgreSQL",
-  "Generative AI",
-];
+function formatDzd(value: number) {
+  return `${numberFormatter.format(value)} DZD`;
+}
 
-export default function MarketTrendsPage() {
+export default async function MarketTrendsPage() {
+  const stats = await getMarketStats();
+  const maxSkillCount = Math.max(1, ...stats.top_skills.map((item) => item.count));
+  const maxWilayaCount = Math.max(1, ...stats.wilayas.map((item) => item.count));
+  const maxSalary = Math.max(1, ...stats.salary_by_level.map((item) => item.max));
+  const topSkill = stats.top_skills[0];
+  const topWilaya = stats.wilayas[0];
+  const topCompany = stats.top_companies[0];
+  const updatedAt = new Date(stats.updated_at).toLocaleDateString("fr-FR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+
   return (
     <PageTransition className="space-y-8">
-      <section>
-        <h1 className="text-3xl font-bold">
-          Market Trends <span className="text-primary">2024</span>
-        </h1>
-        <p className="max-w-3xl text-muted-foreground">
-          Regional economic shifts and talent density analysis across North Africa. Precision monitoring of
-          the Algerian tech ecosystem.
-        </p>
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold">
+            Observatoire du marché <span className="text-primary">tech algérien</span>
+          </h1>
+          <p className="mt-1 max-w-3xl text-muted-foreground">
+            Statistiques calculées en temps réel à partir des {stats.total_jobs} offres publiées
+            dans Smart CV : compétences les plus demandées, salaires par niveau et par wilaya,
+            entreprises qui recrutent.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-lg border border-border/70 bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+            Mis à jour le {updatedAt}
+          </span>
+          <Link href="/jobs" className={cn(buttonVariants(), "rounded-xl")}>
+            Voir les offres
+            <ArrowUpRight className="ml-1.5 size-4" />
+          </Link>
+        </div>
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardDescription className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-                Sector Growth
-              </CardDescription>
-              <span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">+24.8%</span>
-            </div>
-            <CardTitle className="text-3xl">Algeria</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-lg font-medium">AI &amp; Cloud Skills</p>
-            <p className="mt-1 text-sm text-muted-foreground">Growth trajectory vs Regional Average</p>
-            <div className="mt-8 overflow-hidden rounded-xl border border-border/60 bg-muted/40 p-3">
-              <svg viewBox="0 0 360 120" className="h-24 w-full">
-                <path
-                  d="M0,98 C40,100 60,72 98,68 C135,64 150,76 188,64 C230,50 248,26 286,22 C316,19 339,31 360,28"
-                  fill="none"
-                  stroke="currentColor"
-                  className="text-primary"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </div>
+          <CardContent className="pt-6">
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+              <BriefcaseBusiness className="size-4" /> Offres actives
+            </p>
+            <p className="mt-3 text-3xl font-bold">{stats.total_jobs}</p>
+            <p className="mt-1 text-xs text-muted-foreground">dans {stats.wilayas.length} wilayas</p>
           </CardContent>
         </Card>
 
         <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
-          <CardHeader>
-            <CardDescription className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-              Active Recruitment
-            </CardDescription>
-            <CardTitle className="text-3xl">Top Hiring Companies</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-3">
-              {hiringCompanies.map((company) => (
-                <div key={company.name} className="rounded-xl border border-border/60 bg-muted/35 p-3 text-center">
-                  <div className={cn("mx-auto mb-2 flex size-11 items-center justify-center rounded-full text-sm font-bold", company.tone)}>
-                    {company.badge}
-                  </div>
-                  <p className="font-medium">{company.name}</p>
-                  <p className="text-xs text-muted-foreground">{company.openRoles} Open Roles</p>
-                </div>
-              ))}
-            </div>
+          <CardContent className="pt-6">
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+              <Building2 className="size-4" /> Entreprises
+            </p>
+            <p className="mt-3 text-3xl font-bold">{stats.total_companies}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {topCompany ? `${topCompany.company} recrute le plus (${topCompany.count})` : "—"}
+            </p>
           </CardContent>
         </Card>
 
         <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
+          <CardContent className="pt-6">
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+              <Wallet className="size-4" /> Salaire moyen
+            </p>
+            <p className="mt-3 text-3xl font-bold">{numberFormatter.format(stats.avg_salary)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">DZD brut par mois (milieu de fourchette)</p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
+          <CardContent className="pt-6">
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+              <TrendingUp className="size-4" /> Compétence n°1
+            </p>
+            <p className="mt-3 text-3xl font-bold">{topSkill?.skill ?? "—"}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {topSkill ? `demandée dans ${topSkill.share} % des offres` : ""}
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+        <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
           <CardHeader>
-            <CardDescription className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-              Compensation Benchmarks
-            </CardDescription>
-            <CardTitle className="text-3xl">Regional Salary Heatmap</CardTitle>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-xl">
+                  <BarChart3 className="size-5 text-primary" />
+                  Compétences les plus demandées
+                </CardTitle>
+                <CardDescription>
+                  Nombre d&apos;offres mentionnant chaque compétence (sur {stats.total_jobs} offres)
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {salaryBenchmarks.map((item) => (
-              <div key={item.region} className="space-y-1.5">
-                <div className="flex items-center justify-between gap-3 text-xs">
-                  <span className="text-muted-foreground">{item.region}</span>
-                  <span className="font-medium">{item.range}</span>
+          <CardContent className="space-y-3">
+            {stats.top_skills.slice(0, 14).map((item, index) => (
+              <div key={item.skill} className="space-y-1">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="flex items-center gap-2 font-medium">
+                    <span className="w-5 text-right text-xs text-muted-foreground">{index + 1}.</span>
+                    {item.skill}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {item.count} offres · {item.share} %
+                  </span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-primary" style={{ width: item.width }} />
+                <div className="h-2 w-full rounded-full bg-muted">
+                  <div
+                    className={cn(
+                      "h-full rounded-full",
+                      index < 3 ? "bg-primary" : "bg-primary/50"
+                    )}
+                    style={{ width: `${Math.max(6, (item.count / maxSkillCount) * 100)}%` }}
+                  />
                 </div>
               </div>
             ))}
-
-            <div className="flex items-center justify-between border-t border-border/60 pt-3 text-xs">
-              <span className="text-muted-foreground">Last updated: 14 Oct 2024</span>
-              <span className="inline-flex items-center gap-1 font-semibold text-primary">
-                FULL REPORT <ArrowUpRight className="size-3.5" />
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
-
-      <section className="grid gap-4 xl:grid-cols-[2fr_1fr]">
-        <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
-          <CardHeader>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <CardTitle className="text-3xl">Talent Density Map</CardTitle>
-                <CardDescription>Real-time engagement by administrative region</CardDescription>
-              </div>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="rounded-lg border border-border/70 bg-muted/60 px-3 py-1.5">All Sectors</span>
-                <span className="rounded-lg bg-primary/15 px-3 py-1.5 font-medium text-primary">Engineering</span>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="relative h-[280px] overflow-hidden rounded-xl border border-border/60 bg-slate-950">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_22%,rgba(59,130,246,.18),transparent_42%),radial-gradient(circle_at_72%_70%,rgba(14,165,233,.14),transparent_40%)]" />
-              <div className="absolute inset-8 rotate-[-6deg] rounded-[28px] border border-slate-800 bg-slate-900/70" />
-              <div className="absolute left-[45%] top-[42%] size-3 rounded-full bg-cyan-400" />
-              <div className="absolute left-[57%] top-[49%] size-2.5 rounded-full bg-cyan-400/85" />
-              <div className="absolute left-[52%] top-[36%] rounded-xl border border-cyan-500/35 bg-slate-900/92 px-3 py-2 text-sm shadow-lg">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-300">Region: Algiers</p>
-                <p className="mt-1 flex items-center gap-2 text-slate-100">
-                  <MapPin className="size-4 text-cyan-300" /> Active Engineers
-                  <span className="font-semibold">14,204</span>
-                </p>
-              </div>
-            </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-3xl">Trending Skills</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="flex flex-wrap gap-2">
-              {trendingSkills.map((skill, idx) => (
-                <span
-                  key={skill}
-                  className={cn(
-                    "rounded-full border px-3 py-1 text-sm",
-                    idx % 4 === 0 || skill === "Python 3.12" || skill === "Generative AI"
-                      ? "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700/40 dark:bg-blue-500/10 dark:text-blue-300"
-                      : "border-border/70 bg-muted/60 text-muted-foreground"
-                  )}
-                >
-                  {skill}
-                </span>
+        <div className="space-y-4">
+          <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-xl">Salaires par niveau</CardTitle>
+              <CardDescription>Fourchettes mensuelles brutes en DZD</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {stats.salary_by_level.map((item) => (
+                <div key={item.level} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="font-medium">{item.level}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {numberFormatter.format(item.min)} – {numberFormatter.format(item.max)} DZD
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-emerald-500"
+                      style={{ width: `${Math.max(6, (item.max / maxSalary) * 100)}%` }}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Médiane : <span className="font-semibold text-foreground">{formatDzd(item.median)}</span>
+                  </p>
+                </div>
               ))}
-            </div>
+            </CardContent>
+          </Card>
 
-            <div className="rounded-xl border border-cyan-500/35 bg-cyan-500/10 p-4">
+          <Card className="rounded-xl border-cyan-500/35 bg-cyan-500/10">
+            <CardContent className="pt-6">
               <p className="flex items-center gap-2 text-sm font-semibold text-cyan-700 dark:text-cyan-300">
-                <Lightbulb className="size-4" /> Insight
+                <Lightbulb className="size-4" /> Lecture du marché
               </p>
               <p className="mt-2 text-sm text-muted-foreground">
-                Demand for DevOps specialists in the North African region has spiked 35% this quarter as more
-                startups transition to cloud-native architectures.
+                {topSkill
+                  ? `${topSkill.skill} arrive en tête et apparaît dans ${topSkill.share} % des offres. `
+                  : ""}
+                {topWilaya
+                  ? `${topWilaya.label} concentre ${topWilaya.count} offres sur ${stats.total_jobs}, avec un salaire moyen de ${formatDzd(topWilaya.avg_salary)}. `
+                  : ""}
+                Les profils {stats.levels.find((item) => item.count === Math.max(...stats.levels.map((l) => l.count)))?.label.toLowerCase() ?? "junior"}{" "}
+                sont les plus recherchés actuellement.
               </p>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <section className="grid gap-4 xl:grid-cols-3">
+        <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm xl:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-xl">
+              <MapPin className="size-5 text-primary" />
+              Offres et salaires par wilaya
+            </CardTitle>
+            <CardDescription>Répartition géographique des offres publiées</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {stats.wilayas.map((item) => (
+              <div key={item.label} className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="font-medium">{item.label}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {item.count} offre{item.count > 1 ? "s" : ""} · {numberFormatter.format(item.salary_min)} –{" "}
+                    {numberFormatter.format(item.salary_max)} DZD
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-sky-500"
+                    style={{ width: `${Math.max(6, (item.count / maxWilayaCount) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <div className="space-y-4">
+          <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-xl">Top recruteurs</CardTitle>
+              <CardDescription>Entreprises avec le plus d&apos;offres</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {stats.top_companies.map((item, index) => (
+                <div
+                  key={item.company}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/35 px-3 py-2 text-sm"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="flex size-6 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
+                      {index + 1}
+                    </span>
+                    <span className="font-medium">{item.company}</span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {item.count} offre{item.count > 1 ? "s" : ""}
+                  </span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-xl">Types de contrats</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              {stats.contracts.map((item) => (
+                <span
+                  key={item.label}
+                  className="rounded-full border border-border/70 bg-muted/60 px-3 py-1 text-sm"
+                >
+                  {item.label}{" "}
+                  <span className="font-semibold text-primary">{item.count}</span>
+                </span>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <section className="grid gap-4 xl:grid-cols-2">
+        <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
+          <CardHeader>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-xl">Dernières offres publiées</CardTitle>
+                <CardDescription>Les plus récentes du catalogue</CardDescription>
+              </div>
+              <Link
+                href="/jobs"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary"
+              >
+                TOUT VOIR <ArrowUpRight className="size-3.5" />
+              </Link>
             </div>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {stats.recent_jobs.map((job) => (
+              <Link
+                key={job.id}
+                href={`/tailor?job=${job.id}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/35 px-3 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-muted/60"
+              >
+                <span>
+                  <span className="font-medium">{job.title}</span>
+                  <span className="text-muted-foreground"> · {job.company}</span>
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {job.wilaya} · {job.level}
+                </span>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-xl">Répartition par niveau</CardTitle>
+            <CardDescription>Nombre d&apos;offres par séniorité</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {stats.levels.map((item) => (
+              <div key={item.label} className="space-y-1.5">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium">{item.label}</span>
+                  <span className="text-muted-foreground">
+                    {item.count} offre{item.count > 1 ? "s" : ""}
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-violet-500"
+                    style={{
+                      width: `${stats.total_jobs > 0 ? Math.max(6, (item.count / stats.total_jobs) * 100) : 0}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
           </CardContent>
         </Card>
       </section>

@@ -2,7 +2,7 @@
 
 import { jsPDF } from "jspdf";
 import Link from "next/link";
-import { Download, RotateCcw, Sparkles } from "lucide-react";
+import { Download, FileText, Mic, RotateCcw, Sparkles, Target } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -189,6 +189,54 @@ function ResultsContent() {
           <Sparkles className="size-4" /> Analysis completed
         </span>
       </div>
+
+      <section className="grid gap-3 sm:grid-cols-3">
+        <Link
+          href="/jobs"
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "h-auto justify-start whitespace-normal rounded-xl px-4 py-3 text-left"
+          )}
+        >
+          <Target className="mr-3 size-5 shrink-0 text-primary" />
+          <span>
+            <span className="block font-semibold">Offres correspondantes</span>
+            <span className="block text-xs font-normal text-muted-foreground">
+              Matching sémantique sur les offres DZ
+            </span>
+          </span>
+        </Link>
+        <Link
+          href="/tailor"
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "h-auto justify-start whitespace-normal rounded-xl px-4 py-3 text-left"
+          )}
+        >
+          <FileText className="mr-3 size-5 shrink-0 text-primary" />
+          <span>
+            <span className="block font-semibold">CV sur-mesure + lettre</span>
+            <span className="block text-xs font-normal text-muted-foreground">
+              Réécriture ATS par offre + export PDF
+            </span>
+          </span>
+        </Link>
+        <Link
+          href="/interview"
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "h-auto justify-start whitespace-normal rounded-xl px-4 py-3 text-left"
+          )}
+        >
+          <Mic className="mr-3 size-5 shrink-0 text-primary" />
+          <span>
+            <span className="block font-semibold">Simulateur d&apos;entretien</span>
+            <span className="block text-xs font-normal text-muted-foreground">
+              Questions IA, feedback STAR et score
+            </span>
+          </span>
+        </Link>
+      </section>
 
       <section className="grid gap-6 lg:grid-cols-12">
         <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm lg:col-span-4">

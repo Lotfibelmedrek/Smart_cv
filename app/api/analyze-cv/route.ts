@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { checkRateLimit, getClientIp, rateLimitHeaders } from "@/lib/rate-limit";
 import type { CVResult } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -575,6 +576,18 @@ function normalizeWebhookResult(
 
 export async function POST(request: NextRequest) {
   try {
+    const limit = checkRateLimit(`analyze:${getClientIp(request)}`, 12, 10 * 60 * 1000);
+
+    if (!limit.allowed) {
+      return NextResponse.json(
+        {
+          error: "Trop d'analyses lancées depuis cette adresse.",
+          details: "Réessayez dans quelques minutes.",
+        },
+        { status: 429, headers: rateLimitHeaders(limit) }
+      );
+    }
+
     const formData = await request.formData();
     const file = formData.get("cv") as File;
     const fullName = formData.get("fullName")?.toString().trim() ?? "";

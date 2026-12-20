@@ -1,9 +1,10 @@
 "use client";
 
 import { motion } from "framer-motion";
+import Link from "next/link";
 import { BriefcaseBusiness } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScoreBar } from "@/components/ui/ScoreBar";
 import { SkillBadge } from "@/components/ui/SkillBadge";
@@ -91,9 +92,9 @@ export function JobCard({ job, delayIndex = 0 }: JobCardProps) {
             <p className="mt-1">{job.comment}</p>
           </div>
 
-          <Button type="button" className="w-full rounded-xl">
-            View Details
-          </Button>
+          <Link href="/jobs" className={`inline-flex w-full items-center justify-center rounded-xl ${buttonVariants()}`}>
+            Voir les offres sur-mesure
+          </Link>
         </CardContent>
       </Card>
     </motion.div>

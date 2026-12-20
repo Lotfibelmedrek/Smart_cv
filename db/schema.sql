@@ -30,3 +30,31 @@ CREATE TABLE IF NOT EXISTS smartcv_history (
 
 CREATE INDEX IF NOT EXISTS smartcv_history_user_date_idx
   ON smartcv_history (user_id, date DESC);
+
+-- Offres d'emploi (observatoire du marché + matching sémantique).
+-- Les embeddings sont stockés en JSONB ; la similarité cosinus est calculée
+-- par l'application (compatible pgvector si tu veux passer à l'échelle).
+CREATE TABLE IF NOT EXISTS smartcv_jobs (
+  id BIGSERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  company TEXT NOT NULL,
+  wilaya TEXT NOT NULL,
+  contract_type TEXT NOT NULL DEFAULT 'CDI',
+  level TEXT NOT NULL DEFAULT 'Mid',
+  salary_min INTEGER NOT NULL DEFAULT 0,
+  salary_max INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'DZD',
+  skills JSONB NOT NULL DEFAULT '[]'::jsonb,
+  description TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'seed',
+  url TEXT,
+  posted_at DATE NOT NULL DEFAULT CURRENT_DATE,
+  embedding JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT smartcv_jobs_unique_offer UNIQUE (title, company, posted_at)
+);
+
+CREATE INDEX IF NOT EXISTS smartcv_jobs_posted_idx
+  ON smartcv_jobs (posted_at DESC);
+CREATE INDEX IF NOT EXISTS smartcv_jobs_wilaya_idx
+  ON smartcv_jobs (wilaya);

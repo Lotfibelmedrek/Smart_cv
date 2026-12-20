@@ -13,9 +13,45 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Smart CV Matcher Algeria",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://smart-cv-tau-olive.vercel.app"
+  ),
+  title: {
+    default: "Smart CV Matcher Algeria",
+    template: "%s · Smart CV Matcher DZ",
+  },
   description:
-    "AI-powered CV analysis and job matching platform for Algerian tech students.",
+    "Analyse IA de CV, matching sémantique avec les offres d'emploi tech en Algérie, CV sur-mesure, lettre de motivation et simulateur d'entretien pour étudiants et jeunes diplômés.",
+  keywords: [
+    "CV",
+    "emploi Algérie",
+    "offres d'emploi tech",
+    "ATS",
+    "matching CV",
+    "entretien",
+    "lettre de motivation",
+    "DZD",
+  ],
+  applicationName: "Smart CV Matcher DZ",
+  authors: [{ name: "Smart CV Matcher DZ" }],
+  openGraph: {
+    type: "website",
+    locale: "fr_DZ",
+    siteName: "Smart CV Matcher DZ",
+    title: "Smart CV Matcher DZ — CV, offres tech et entretiens en Algérie",
+    description:
+      "Analysez votre CV, trouvez les offres qui vous correspondent vraiment, générez un CV sur-mesure et préparez vos entretiens.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Smart CV Matcher DZ",
+    description:
+      "Analyse IA de CV, matching sémantique avec les offres tech algériennes, CV sur-mesure et simulateur d'entretien.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({
