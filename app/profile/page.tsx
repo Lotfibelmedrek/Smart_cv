@@ -2,7 +2,6 @@
 
 import {
   ArrowRight,
-  BriefcaseBusiness,
   Clock3,
   FileText,
   LogOut,

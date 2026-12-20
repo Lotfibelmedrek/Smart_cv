@@ -230,7 +230,8 @@ function writeAllStoredHistory(entries: StoredHistoryEntry[]) {
 }
 
 function toPublicEntry(entry: StoredHistoryEntry): HistoryEntry {
-  const { userId: _userId, ...publicEntry } = entry;
+  const { userId, ...publicEntry } = entry;
+  void userId;
   return publicEntry;
 }
 
