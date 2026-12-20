@@ -2,10 +2,12 @@
 
 L'application est un **Next.js 14** avec deux modes de stockage :
 
-| Variable `DATABASE_URL` | Stockage | Recommandé pour |
+| Variable `DATABASE_URL` (ou `POSTGRES_URL`) | Stockage | Recommandé pour |
 |---|---|---|
 | définie | **PostgreSQL** (Supabase, Neon, ou le service `db` de Docker) | production (Vercel, VPS) |
 | absente | fichiers locaux `.users.json` / `.history.json` | développement local uniquement |
+
+> 💡 L'app accepte aussi `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING` et `SUPABASE_DB_URL` (variables injectées automatiquement par l'intégration Supabase de Vercel).
 
 Le schéma SQL (`db/schema.sql`) est créé **automatiquement** au premier appel API.
 Tu peux aussi l'exécuter manuellement dans l'éditeur SQL de Supabase.
@@ -117,7 +119,7 @@ npm run dev
 
 | Variable | Requise | Description |
 |---|---|---|
-| `DATABASE_URL` | production | URL PostgreSQL (Supabase/Neon/VPS). Vide = stockage fichiers local |
+| `DATABASE_URL` | production | URL PostgreSQL (Supabase/Neon/VPS). Alias acceptés : `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `SUPABASE_DB_URL`. Vide = stockage fichiers local |
 | `AUTH_SESSION_SECRET` | ✅ | Secret HMAC pour signer les cookies de session (défaut dangereux sinon) |
 | `N8N_WEBHOOK_URL` | non | Webhook n8n d'analyse CV. `mock` ou vide = résultat de démo |
 | `N8N_WEBHOOK_TIMEOUT_MS` | non | Timeout d'appel n8n en ms (défaut `280000`, min `10000`, max `600000`) |

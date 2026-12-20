@@ -39,12 +39,31 @@ CREATE INDEX IF NOT EXISTS smartcv_history_user_date_idx
   ON smartcv_history (user_id, date DESC);
 `;
 
+const DATABASE_URL_ENV_KEYS = [
+  "DATABASE_URL",
+  // Injectées automatiquement par l'intégration Supabase de Vercel
+  "POSTGRES_URL",
+  "POSTGRES_URL_NON_POOLING",
+  "SUPABASE_DB_URL",
+] as const;
+
+export function getDatabaseUrl(): string | null {
+  for (const key of DATABASE_URL_ENV_KEYS) {
+    const value = process.env[key]?.trim();
+    if (value) {
+      return value;
+    }
+  }
+
+  return null;
+}
+
 export function isDatabaseEnabled() {
-  return Boolean(process.env.DATABASE_URL?.trim());
+  return getDatabaseUrl() !== null;
 }
 
 function createPool() {
-  const connectionString = process.env.DATABASE_URL!.trim();
+  const connectionString = getDatabaseUrl()!;
   const requiresSsl = /sslmode=(require|verify-ca|verify-full)|supabase\.(co|com)|neon\.tech/i.test(
     connectionString
   );
