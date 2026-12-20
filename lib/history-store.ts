@@ -3,6 +3,7 @@ import "server-only";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 
+import { dbQuery, isDatabaseEnabled } from "@/lib/db";
 import type { CVResult, HistoryEntry } from "@/lib/types";
 
 const HISTORY_FILE = join(process.cwd(), ".history.json");
@@ -11,6 +12,20 @@ const USER_HISTORY_LIMIT = 20;
 
 type StoredHistoryEntry = HistoryEntry & {
   userId: string;
+};
+
+type DbHistoryRow = {
+  id: number | string;
+  user_id: string;
+  version: string;
+  date: Date | string;
+  filename: string;
+  score: number;
+  level: string;
+  skills: unknown;
+  delta: number | null;
+  top_match: unknown;
+  result: unknown;
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -193,6 +208,81 @@ function normalizeHistoryEntry(value: unknown, index: number): StoredHistoryEntr
   };
 }
 
+function computeNextVersion(versions: string[]) {
+  let max = 0;
+
+  for (const version of versions) {
+    const match = /^V(\d+)$/i.exec(version.trim());
+    if (match) {
+      max = Math.max(max, Number(match[1]));
+    }
+  }
+
+  return `V${Math.max(max, versions.length) + 1}`;
+}
+
+function buildHistoryEntry(input: {
+  userId: string;
+  version: string;
+  date: string;
+  filename: string;
+  result: CVResult;
+  delta: number | null;
+}): StoredHistoryEntry {
+  return {
+    userId: input.userId,
+    version: input.version,
+    date: input.date,
+    filename: input.filename,
+    score: input.result.candidate.score,
+    level: input.result.candidate.level,
+    skills: input.result.candidate.skills,
+    delta: input.delta,
+    topMatch: input.result.matches[0]
+      ? {
+          company: input.result.matches[0].company,
+          role: input.result.matches[0].title,
+          score: input.result.matches[0].score,
+        }
+      : null,
+    result: input.result,
+  };
+}
+
+function toPublicEntry(entry: StoredHistoryEntry): HistoryEntry {
+  const { userId, ...publicEntry } = entry;
+  void userId;
+  return publicEntry;
+}
+
+function mapRowToStoredEntry(row: DbHistoryRow): StoredHistoryEntry | null {
+  return normalizeHistoryEntry(
+    {
+      userId: row.user_id,
+      version: row.version,
+      date: row.date instanceof Date ? row.date.toISOString() : row.date,
+      filename: row.filename,
+      score: row.score,
+      level: row.level,
+      skills: row.skills,
+      delta: row.delta,
+      topMatch: row.top_match,
+      result: row.result,
+    },
+    0
+  );
+}
+
+function rowsToEntries(rows: DbHistoryRow[]) {
+  return rows
+    .map(mapRowToStoredEntry)
+    .filter((entry): entry is StoredHistoryEntry => entry !== null);
+}
+
+/* -------------------------------------------------------------------------- */
+/*                              File-based storage                            */
+/* -------------------------------------------------------------------------- */
+
 function readAllStoredHistory(): StoredHistoryEntry[] {
   if (!existsSync(HISTORY_FILE)) {
     return [];
@@ -229,12 +319,6 @@ function writeAllStoredHistory(entries: StoredHistoryEntry[]) {
   writeFileSync(HISTORY_FILE, JSON.stringify(sorted, null, 2));
 }
 
-function toPublicEntry(entry: StoredHistoryEntry): HistoryEntry {
-  const { userId, ...publicEntry } = entry;
-  void userId;
-  return publicEntry;
-}
-
 function getUserScopedEntries(allEntries: StoredHistoryEntry[], userId: string) {
   const ownEntries = allEntries.filter((entry) => entry.userId === userId);
   if (ownEntries.length > 0) {
@@ -244,17 +328,91 @@ function getUserScopedEntries(allEntries: StoredHistoryEntry[], userId: string) 
   return allEntries.filter((entry) => entry.userId === LEGACY_USER_ID);
 }
 
-export function getHistoryForUser(userId: string): HistoryEntry[] {
+/* -------------------------------------------------------------------------- */
+/*                               Public API (async)                           */
+/* -------------------------------------------------------------------------- */
+
+export async function getHistoryForUser(userId: string): Promise<HistoryEntry[]> {
+  if (isDatabaseEnabled()) {
+    const own = await dbQuery<DbHistoryRow>(
+      "SELECT * FROM smartcv_history WHERE user_id = $1 ORDER BY date DESC, id DESC",
+      [userId]
+    );
+
+    let rows = own.rows;
+
+    if (rows.length === 0) {
+      const legacy = await dbQuery<DbHistoryRow>(
+        "SELECT * FROM smartcv_history WHERE user_id = $1 ORDER BY date DESC, id DESC",
+        [LEGACY_USER_ID]
+      );
+      rows = legacy.rows;
+    }
+
+    return rowsToEntries(rows).map(toPublicEntry);
+  }
+
   return getUserScopedEntries(readAllStoredHistory(), userId)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .map((entry) => toPublicEntry(entry));
 }
 
-export function saveHistoryForUser(input: {
+export async function saveHistoryForUser(input: {
   userId: string;
   filename: string;
   result: CVResult;
-}) {
+}): Promise<HistoryEntry> {
+  if (isDatabaseEnabled()) {
+    const existing = await dbQuery<DbHistoryRow>(
+      "SELECT * FROM smartcv_history WHERE user_id = $1 ORDER BY date DESC, id DESC",
+      [input.userId]
+    );
+    const userEntries = rowsToEntries(existing.rows);
+    const previous = userEntries[0];
+    const delta = previous ? input.result.candidate.score - previous.score : null;
+
+    const entry = buildHistoryEntry({
+      userId: input.userId,
+      version: computeNextVersion(userEntries.map((item) => item.version)),
+      date: new Date().toISOString(),
+      filename: input.filename,
+      result: input.result,
+      delta,
+    });
+
+    await dbQuery(
+      `INSERT INTO smartcv_history
+         (user_id, version, date, filename, score, level, skills, delta, top_match, result)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb, $10::jsonb)`,
+      [
+        entry.userId,
+        entry.version,
+        entry.date,
+        entry.filename,
+        entry.score,
+        entry.level,
+        JSON.stringify(entry.skills),
+        entry.delta,
+        entry.topMatch ? JSON.stringify(entry.topMatch) : null,
+        JSON.stringify(entry.result),
+      ]
+    );
+
+    await dbQuery(
+      `DELETE FROM smartcv_history
+       WHERE user_id = $1
+         AND id NOT IN (
+           SELECT id FROM smartcv_history
+           WHERE user_id = $1
+           ORDER BY date DESC, id DESC
+           LIMIT $2
+         )`,
+      [input.userId, USER_HISTORY_LIMIT]
+    );
+
+    return toPublicEntry(entry);
+  }
+
   const allEntries = readAllStoredHistory();
   const userEntries = allEntries
     .filter((entry) => entry.userId === input.userId)
@@ -263,24 +421,14 @@ export function saveHistoryForUser(input: {
   const previous = userEntries[0];
   const delta = previous ? input.result.candidate.score - previous.score : null;
 
-  const entry: StoredHistoryEntry = {
+  const entry = buildHistoryEntry({
     userId: input.userId,
-    version: `V${userEntries.length + 1}`,
+    version: computeNextVersion(userEntries.map((item) => item.version)),
     date: new Date().toISOString(),
     filename: input.filename,
-    score: input.result.candidate.score,
-    level: input.result.candidate.level,
-    skills: input.result.candidate.skills,
-    delta,
-    topMatch: input.result.matches[0]
-      ? {
-          company: input.result.matches[0].company,
-          role: input.result.matches[0].title,
-          score: input.result.matches[0].score,
-        }
-      : null,
     result: input.result,
-  };
+    delta,
+  });
 
   const otherEntries = allEntries.filter((item) => item.userId !== input.userId);
   const limitedUserEntries = [entry, ...userEntries].slice(0, USER_HISTORY_LIMIT);
@@ -290,7 +438,18 @@ export function saveHistoryForUser(input: {
   return toPublicEntry(entry);
 }
 
-export function deleteHistoryForUser(userId: string, version?: string) {
+export async function deleteHistoryForUser(userId: string, version?: string): Promise<number> {
+  if (isDatabaseEnabled()) {
+    const result = version
+      ? await dbQuery(
+          "DELETE FROM smartcv_history WHERE user_id = $1 AND version = $2",
+          [userId, version]
+        )
+      : await dbQuery("DELETE FROM smartcv_history WHERE user_id = $1", [userId]);
+
+    return result.rowCount ?? 0;
+  }
+
   const allEntries = readAllStoredHistory();
 
   const filteredEntries = allEntries.filter((entry) => {

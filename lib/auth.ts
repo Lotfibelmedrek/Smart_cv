@@ -5,6 +5,8 @@ import { existsSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import type { NextRequest } from "next/server";
 
+import { dbQuery, isDatabaseEnabled } from "@/lib/db";
+
 const USERS_FILE = join(process.cwd(), ".users.json");
 const SESSION_SECRET = process.env.AUTH_SESSION_SECRET ?? "change-me-in-production";
 
@@ -37,6 +39,34 @@ type SessionPayload = {
   email: string;
   exp: number;
 };
+
+type DbUserRow = {
+  id: string;
+  full_name: string;
+  email: string;
+  password_hash: string;
+  dream_company: string | null;
+  target_role: string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+};
+
+function toIsoString(value: Date | string) {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function mapRowToStoredUser(row: DbUserRow): StoredUser {
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    email: row.email,
+    passwordHash: row.password_hash,
+    dreamCompany: row.dream_company,
+    targetRole: row.target_role,
+    createdAt: toIsoString(row.created_at),
+    updatedAt: toIsoString(row.updated_at),
+  };
+}
 
 export function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -156,16 +186,35 @@ export function verifySessionToken(token: string): SessionPayload | null {
   }
 }
 
-export function getUserByEmail(email: string) {
+export async function getUserByEmail(email: string): Promise<StoredUser | null> {
   const normalizedEmail = normalizeEmail(email);
+
+  if (isDatabaseEnabled()) {
+    const result = await dbQuery<DbUserRow>(
+      "SELECT * FROM smartcv_users WHERE email = $1 LIMIT 1",
+      [normalizedEmail]
+    );
+    return result.rows[0] ? mapRowToStoredUser(result.rows[0]) : null;
+  }
+
   return readUsers().find((user) => normalizeEmail(user.email) === normalizedEmail) ?? null;
 }
 
-export function getUserById(id: string) {
+export async function getUserById(id: string): Promise<StoredUser | null> {
+  if (isDatabaseEnabled()) {
+    const result = await dbQuery<DbUserRow>(
+      "SELECT * FROM smartcv_users WHERE id = $1 LIMIT 1",
+      [id]
+    );
+    return result.rows[0] ? mapRowToStoredUser(result.rows[0]) : null;
+  }
+
   return readUsers().find((user) => user.id === id) ?? null;
 }
 
-export function getAuthenticatedUserFromRequest(request: NextRequest) {
+export async function getAuthenticatedUserFromRequest(
+  request: NextRequest
+): Promise<StoredUser | null> {
   const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
   if (!token) {
     return null;
@@ -176,7 +225,7 @@ export function getAuthenticatedUserFromRequest(request: NextRequest) {
     return null;
   }
 
-  const user = getUserById(session.sub);
+  const user = await getUserById(session.sub);
   if (!user) {
     return null;
   }
@@ -188,20 +237,14 @@ export function getAuthenticatedUserFromRequest(request: NextRequest) {
   return user;
 }
 
-export function createUser(input: {
+export async function createUser(input: {
   fullName: string;
   email: string;
   password: string;
   dreamCompany?: string;
   targetRole?: string;
-}) {
-  const users = readUsers();
+}): Promise<StoredUser | null> {
   const normalizedEmail = normalizeEmail(input.email);
-
-  if (users.some((user) => normalizeEmail(user.email) === normalizedEmail)) {
-    return null;
-  }
-
   const now = new Date().toISOString();
   const user: StoredUser = {
     id: randomBytes(16).toString("hex"),
@@ -214,14 +257,44 @@ export function createUser(input: {
     updatedAt: now,
   };
 
+  if (isDatabaseEnabled()) {
+    const result = await dbQuery<DbUserRow>(
+      `INSERT INTO smartcv_users
+         (id, full_name, email, password_hash, dream_company, target_role, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+       ON CONFLICT (email) DO NOTHING
+       RETURNING *`,
+      [
+        user.id,
+        user.fullName,
+        user.email,
+        user.passwordHash,
+        user.dreamCompany,
+        user.targetRole,
+        user.createdAt,
+      ]
+    );
+
+    return result.rows[0] ? mapRowToStoredUser(result.rows[0]) : null;
+  }
+
+  const users = readUsers();
+
+  if (users.some((existing) => normalizeEmail(existing.email) === normalizedEmail)) {
+    return null;
+  }
+
   users.unshift(user);
   writeUsers(users);
 
   return user;
 }
 
-export function authenticateUser(email: string, password: string) {
-  const user = getUserByEmail(email);
+export async function authenticateUser(
+  email: string,
+  password: string
+): Promise<StoredUser | null> {
+  const user = await getUserByEmail(email);
   if (!user) {
     return null;
   }

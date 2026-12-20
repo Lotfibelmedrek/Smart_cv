@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   try {
-    const user = getAuthenticatedUserFromRequest(request);
+    const user = await getAuthenticatedUserFromRequest(request);
 
     if (!user) {
       return NextResponse.json(
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const entry: HistoryEntry = saveHistoryForUser({
+    const entry: HistoryEntry = await saveHistoryForUser({
       userId: user.id,
       filename: filename.trim(),
       result,

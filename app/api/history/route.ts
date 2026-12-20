@@ -48,7 +48,7 @@ function matchesSearch(entry: HistoryEntry, search: string) {
 
 export async function GET(request: NextRequest) {
   try {
-    const user = getAuthenticatedUserFromRequest(request);
+    const user = await getAuthenticatedUserFromRequest(request);
 
     if (!user) {
       return NextResponse.json(
@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
     const search = (searchParams.get("search") ?? "").trim().toLowerCase();
     const withMeta = searchParams.get("meta") === "1";
 
-    const fullHistory = getHistoryForUser(user.id);
+    const fullHistory = await getHistoryForUser(user.id);
 
     const filtered = fullHistory.filter((entry) => {
       const timestamp = new Date(entry.date).getTime();
@@ -100,7 +100,7 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const user = getAuthenticatedUserFromRequest(request);
+    const user = await getAuthenticatedUserFromRequest(request);
 
     if (!user) {
       return NextResponse.json(
@@ -112,7 +112,7 @@ export async function DELETE(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const version = searchParams.get("version")?.trim() || undefined;
 
-    const deleted = deleteHistoryForUser(user.id, version);
+    const deleted = await deleteHistoryForUser(user.id, version);
 
     return NextResponse.json({
       success: true,

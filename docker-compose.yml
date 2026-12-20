@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-smartcv}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smartcv}
+      POSTGRES_DB: ${POSTGRES_DB:-smartcv}
+    volumes:
+      - smartcv_db_data:/var/lib/postgresql/data
+    ports:
+      # Exposé uniquement sur la machine hôte (dev local). Supprime cette section sur un VPS public.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-smartcv} -d ${POSTGRES_DB:-smartcv}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-smartcv}:${POSTGRES_PASSWORD:-smartcv}@db:5432/${POSTGRES_DB:-smartcv}
+      AUTH_SESSION_SECRET: "${AUTH_SESSION_SECRET:?Definis AUTH_SESSION_SECRET dans .env - ex: openssl rand -base64 32}"
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-mock}
+      N8N_WEBHOOK_TIMEOUT_MS: ${N8N_WEBHOOK_TIMEOUT_MS:-280000}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+
+  # Optionnel : HTTPS automatique avec Caddy (Let's Encrypt).
+  # Utilisation : renseigne DOMAIN dans .env puis
+  #   docker compose --profile https up -d --build
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  smartcv_db_data:
+  caddy_data:
+  caddy_config:

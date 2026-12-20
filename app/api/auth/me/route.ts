@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
-  const user = getUserById(session.sub);
+  const user = await getUserById(session.sub);
   if (!user || normalizeEmail(user.email) !== normalizeEmail(session.email)) {
     const response = NextResponse.json({ authenticated: false }, { status: 401 });
     response.cookies.set(AUTH_COOKIE_NAME, "", getClearedAuthCookieOptions());
