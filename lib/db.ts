@@ -62,11 +62,27 @@ export function isDatabaseEnabled() {
   return getDatabaseUrl() !== null;
 }
 
+/**
+ * node-postgres v3 treats `sslmode=require` as `verify-full`, which fails with
+ * Supabase's pooler certificate chain. We strip `sslmode` and configure TLS
+ * explicitly through the Pool `ssl` option instead.
+ */
+function stripSslMode(rawUrl: string) {
+  try {
+    const url = new URL(rawUrl);
+    url.searchParams.delete("sslmode");
+    return url.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
 function createPool() {
-  const connectionString = getDatabaseUrl()!;
+  const rawConnectionString = getDatabaseUrl()!;
   const requiresSsl = /sslmode=(require|verify-ca|verify-full)|supabase\.(co|com)|neon\.tech/i.test(
-    connectionString
+    rawConnectionString
   );
+  const connectionString = requiresSsl ? stripSslMode(rawConnectionString) : rawConnectionString;
   const max = Number(process.env.DATABASE_POOL_MAX ?? 5);
 
   return new Pool({
