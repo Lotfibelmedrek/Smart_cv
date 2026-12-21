@@ -16,6 +16,10 @@ et observatoire du marché tech local.
 | CV sur-mesure (`/tailor`) | Réécriture du CV pour une offre (accroche, points forts, mots-clés ATS), score ATS avant/après, lettre de motivation, export PDF. |
 | Simulateur d'entretien (`/interview`) | Questions générées depuis le poste et les compétences, réponses texte ou dictée vocale, feedback STAR, score et rapport PDF. |
 | Observatoire marché (`/market-trends`) | Statistiques calculées en temps réel : top compétences, salaires par niveau et wilaya, recruteurs, contrats. |
+| Multilingue FR / EN / AR | Sélecteur de langue dans la barre de navigation, interface traduite (FR, EN, AR) avec passage automatique en RTL pour l'arabe. |
+| Profil public partageable (`/p/[token]`) | Publication d'un profil anonymisé (compétences, score, meilleures offres) accessible par lien et QR code, compteur de vues, dépublication. |
+| Premium (`/premium`) | Offres Pro / Pro+ mensuelles ou annuelles, paiement Chargily (CIB / Edahabia) avec webhook signé, mode démo sans clé (activation 30 jours). |
+| Bot Telegram & WhatsApp (`/bot`) | Même moteur de recherche d'offres / matching / marché via Telegram et WhatsApp Cloud API, avec démo intégrée sur le site et langue par utilisateur. |
 | Compte & historique | Inscription / connexion (scrypt + sessions HMAC), historique des analyses, suppression. |
 | Qualité | Tests unitaires Vitest, CI GitHub Actions, rate limiting, SEO (métadonnées, `robots.txt`, `sitemap.xml`). |
 
@@ -46,7 +50,14 @@ au premier appel.
 | `AUTH_SESSION_SECRET` | oui en prod | Clé de signature des cookies de session. |
 | `N8N_WEBHOOK_URL` | non | URL du workflow n8n d'analyse ; `mock` pour le mode démo. |
 | `OPENAI_API_KEY` | non | Optionnel : améliore la rédaction du CV sur-mesure. Sinon générateur local. |
-| `NEXT_PUBLIC_SITE_URL` | non | URL publique pour le sitemap / Open Graph. |
+| `NEXT_PUBLIC_SITE_URL` | non | URL publique pour le sitemap, Open Graph, QR codes et liens de partage. |
+| `CHARGILY_SECRET_KEY` | non | Clé secrète Chargily pour les paiements réels (sans clé : paiement en mode démo). |
+| `TELEGRAM_BOT_TOKEN` | non | Token du bot Telegram (@BotFather). |
+| `TELEGRAM_WEBHOOK_SECRET` | non | Secret vérifié dans l'en-tête `X-Telegram-Bot-Api-Secret-Token`. |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | non | Identifiants WhatsApp Cloud API (Meta). |
+| `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | non | Vérification du webhook et signature `X-Hub-Signature-256`. |
+
+Le bot se connecte en enregistrant le webhook : `https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=<URL>/api/bot/telegram&secret_token=<TELEGRAM_WEBHOOK_SECRET>` et, pour WhatsApp, l'URL `<URL>/api/bot/whatsapp` dans Meta. Commandes : `/start`, `/jobs <mots-clés>`, `/match <compétences>`, `/market`, `/lang fr|en|ar`.
 
 ## Scripts
 
@@ -71,6 +82,14 @@ npx tsc --noEmit   # vérification TypeScript
 | `/api/interview/questions` | POST | Génère les questions d'entretien. |
 | `/api/interview/evaluate` | POST | Évalue une réponse (score, points forts, axes d'amélioration). |
 | `/api/auth/*`, `/api/history*` | — | Authentification et historique. |
+| `/api/profile/public` | GET / POST / DELETE | Lit, publie (ou met à jour) et dépublie le profil public + QR code. |
+| `/api/premium/status` | GET | Statut de l'abonnement (plan, expiration, mode démo). |
+| `/api/premium/checkout` | POST | Crée un paiement Chargily ou active l'abonnement en mode démo. |
+| `/api/premium/webhook` | POST | Webhook Chargily signé (`checkout.paid`) qui active l'abonnement. |
+| `/api/bot/demo` | POST | Chat de démonstration du bot (même moteur que Telegram / WhatsApp). |
+| `/api/bot/telegram` | GET / POST | Info bot + webhook Telegram. |
+| `/api/bot/whatsapp` | GET / POST | Vérification Meta (`hub.challenge`) + webhook WhatsApp. |
+| `/api/bot/status` | GET | État de configuration des canaux et URLs de webhook. |
 
 ## Déploiement
 

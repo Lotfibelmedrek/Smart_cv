@@ -3,8 +3,12 @@
 import {
   ArrowRight,
   Clock3,
+  Copy,
+  ExternalLink,
   FileText,
+  Loader2,
   LogOut,
+  QrCode,
   Sparkles,
   Target,
   TrendingUp,
@@ -14,6 +18,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { useI18n } from "@/components/i18n-provider";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,6 +37,17 @@ type ProfileUser = {
 type MeResponse = {
   authenticated?: boolean;
   user?: ProfileUser;
+};
+
+type PublicProfilePayload = {
+  profile: {
+    token: string;
+    views: number;
+    published: boolean;
+    updatedAt: string;
+  } | null;
+  url: string | null;
+  qr: string | null;
 };
 
 function initialsFromName(name: string) {
@@ -137,11 +153,15 @@ function buildSkillScore(baseScore: number, index: number, hasSkill: boolean) {
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [user, setUser] = useState<ProfileUser | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [publicProfile, setPublicProfile] = useState<PublicProfilePayload | null>(null);
+  const [publicBusy, setPublicBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -170,9 +190,15 @@ export default function ProfilePage() {
           ? ((await historyRes.json()) as HistoryEntry[])
           : [];
 
+        const publicRes = await fetch("/api/profile/public", { cache: "no-store" });
+        const publicPayload = publicRes.ok
+          ? ((await publicRes.json()) as PublicProfilePayload)
+          : null;
+
         if (!cancelled) {
           setUser(mePayload.user);
           setHistory(Array.isArray(historyPayload) ? historyPayload : []);
+          setPublicProfile(publicPayload);
         }
       } catch (err: unknown) {
         if (!cancelled) {
@@ -268,6 +294,62 @@ export default function ProfilePage() {
       router.refresh();
     } finally {
       setIsLoggingOut(false);
+    }
+  }
+
+  async function handlePublishProfile() {
+    setPublicBusy(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/profile/public", { method: "POST" });
+      const payload = (await response.json()) as PublicProfilePayload & { error?: string };
+
+      if (!response.ok) {
+        setError(
+          payload.error === "no_analysis" ? t("profile.publicEmpty") : t("common.error")
+        );
+        return;
+      }
+
+      setPublicProfile(payload);
+    } catch {
+      setError(t("common.error"));
+    } finally {
+      setPublicBusy(false);
+    }
+  }
+
+  async function handleUnpublishProfile() {
+    setPublicBusy(true);
+
+    try {
+      await fetch("/api/profile/public", { method: "DELETE" });
+      setPublicProfile((previous) =>
+        previous?.profile
+          ? {
+              ...previous,
+              profile: { ...previous.profile, published: false },
+              qr: null,
+            }
+          : previous
+      );
+    } finally {
+      setPublicBusy(false);
+    }
+  }
+
+  async function handleCopyProfileLink() {
+    if (!publicProfile?.url) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(publicProfile.url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard may be unavailable; the link stays selectable.
     }
   }
 
@@ -473,6 +555,106 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-indigo-500/15 bg-slate-950/95 p-5 text-slate-100">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="flex items-center gap-2 text-2xl font-semibold">
+              <QrCode className="size-5 text-indigo-300" /> {t("profile.publicTitle")}
+            </h2>
+            <p className="max-w-2xl text-sm text-slate-400">{t("profile.publicDesc")}</p>
+          </div>
+          <span className="rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-xs text-slate-300">
+            {publicProfile?.profile
+              ? t("profile.views", { count: publicProfile.profile.views })
+              : t("profile.publicHint")}
+          </span>
+        </div>
+
+        {publicProfile?.profile?.published && publicProfile.url ? (
+          <div className="mt-5 grid gap-5 sm:grid-cols-[auto,1fr]">
+            {publicProfile.qr ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={publicProfile.qr}
+                alt={t("profile.qrHint")}
+                width={144}
+                height={144}
+                className="size-36 rounded-xl border border-slate-700 bg-white p-2"
+              />
+            ) : null}
+
+            <div className="min-w-0 space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  readOnly
+                  value={publicProfile.url}
+                  onFocus={(event) => event.currentTarget.select()}
+                  className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleCopyProfileLink()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:bg-slate-800"
+                >
+                  <Copy className="size-4" /> {copied ? t("profile.copied") : t("profile.copy")}
+                </button>
+                <Link
+                  href={publicProfile.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:bg-slate-800"
+                >
+                  <ExternalLink className="size-4" /> {t("profile.openProfile")}
+                </Link>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handlePublishProfile()}
+                  disabled={publicBusy}
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-60"
+                >
+                  {publicBusy ? <Loader2 className="size-4 animate-spin" /> : null}
+                  {t("profile.update")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleUnpublishProfile()}
+                  disabled={publicBusy}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {t("profile.unpublish")}
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-500">{t("profile.publicHint")}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void handlePublishProfile()}
+              disabled={publicBusy || history.length === 0}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {publicBusy ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <QrCode className="size-4" />
+              )}
+              {t("profile.publish")}
+            </button>
+            {history.length === 0 ? (
+              <p className="text-sm text-slate-400">{t("profile.publicEmpty")}</p>
+            ) : (
+              <p className="text-sm text-slate-400">{t("profile.publicHint")}</p>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="rounded-2xl border border-indigo-500/15 bg-slate-950/95 p-5 text-slate-100">

@@ -62,6 +62,42 @@ CREATE INDEX IF NOT EXISTS smartcv_jobs_posted_idx
   ON smartcv_jobs (posted_at DESC);
 CREATE INDEX IF NOT EXISTS smartcv_jobs_wilaya_idx
   ON smartcv_jobs (wilaya);
+
+CREATE TABLE IF NOT EXISTS smartcv_public_profiles (
+  token TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL,
+  level TEXT NOT NULL DEFAULT 'Junior',
+  score INTEGER NOT NULL DEFAULT 0,
+  skills JSONB NOT NULL DEFAULT '[]'::jsonb,
+  summary TEXT NOT NULL DEFAULT '',
+  target_role TEXT,
+  top_matches JSONB NOT NULL DEFAULT '[]'::jsonb,
+  views INTEGER NOT NULL DEFAULT 0,
+  published BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS smartcv_subscriptions (
+  user_id TEXT PRIMARY KEY,
+  plan TEXT NOT NULL DEFAULT 'free',
+  status TEXT NOT NULL DEFAULT 'inactive',
+  interval TEXT NOT NULL DEFAULT 'month',
+  provider TEXT,
+  provider_ref TEXT,
+  started_at TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS smartcv_bot_users (
+  platform TEXT NOT NULL,
+  chat_id TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'fr',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (platform, chat_id)
+);
 `;
 
 const DATABASE_URL_ENV_KEYS = [

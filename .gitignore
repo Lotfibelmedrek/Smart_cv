@@ -33,6 +33,9 @@ yarn-error.log*
 # local app persistence
 .history.json
 .users.json
+.public-profiles.json
+.subscriptions.json
+.bot-users.json
 
 # vercel
 .vercel

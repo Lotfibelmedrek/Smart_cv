@@ -6,21 +6,25 @@ import { LogIn, LogOut, Moon, Sparkles, Sun, UserRound } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
+import { useI18n } from "@/components/i18n-provider";
+import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { Button, buttonVariants } from "@/components/ui/button";
+import type { TranslationKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-const links = [
-  { label: "Home", href: "/" },
-  { label: "CV Analysis", href: "/cv-analysis" },
-  { label: "Jobs", href: "/jobs" },
-  { label: "CV sur-mesure", href: "/tailor" },
-  { label: "Entretien", href: "/interview" },
-  { label: "Market Trends", href: "/market-trends" },
-  { label: "Premium", href: "/premium" },
+const links: Array<{ key: TranslationKey; href: string }> = [
+  { key: "nav.home", href: "/" },
+  { key: "nav.analysis", href: "/cv-analysis" },
+  { key: "nav.jobs", href: "/jobs" },
+  { key: "nav.tailor", href: "/tailor" },
+  { key: "nav.interview", href: "/interview" },
+  { key: "nav.market", href: "/market-trends" },
+  { key: "nav.bot", href: "/bot" },
+  { key: "nav.premium", href: "/premium" },
 ];
 
-const cvAnalysisChildren = [
-  { label: "Upload", href: "/cv-analysis/upload" },
+const cvAnalysisChildren: Array<{ key: TranslationKey; href: string }> = [
+  { key: "nav.upload", href: "/cv-analysis/upload" },
 ];
 
 type NavbarAuthUser = {
@@ -36,6 +40,7 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, setTheme } = useTheme();
+  const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
   const [authUser, setAuthUser] = useState<NavbarAuthUser | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
@@ -129,10 +134,10 @@ export function Navbar() {
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     )}
                   >
-                    {link.label}
+                    {t(link.key)}
                   </Link>
 
-                  <div className="invisible absolute left-0 top-11 z-50 w-44 rounded-xl border border-border/70 bg-card p-2 opacity-0 shadow-lg transition-all group-hover:visible group-hover:opacity-100">
+                  <div className="invisible absolute start-0 top-11 z-50 w-44 rounded-xl border border-border/70 bg-card p-2 opacity-0 shadow-lg transition-all group-hover:visible group-hover:opacity-100">
                     {cvAnalysisChildren.map((child) => {
                       const isChildActive = pathname === child.href;
 
@@ -147,7 +152,7 @@ export function Navbar() {
                               : "text-muted-foreground hover:bg-muted hover:text-foreground"
                           )}
                         >
-                          {child.label}
+                          {t(child.key)}
                         </Link>
                       );
                     })}
@@ -167,7 +172,7 @@ export function Navbar() {
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
-                {link.label}
+                {t(link.key)}
               </Link>
             );
           })}
@@ -194,7 +199,7 @@ export function Navbar() {
                 onClick={() => {
                   void handleLogout();
                 }}
-                aria-label="Sign out"
+                aria-label={t("nav.logout")}
                 disabled={isAuthLoading}
               >
                 <LogOut className="size-4" />
@@ -205,9 +210,11 @@ export function Navbar() {
               href="/login"
               className={cn(buttonVariants({ size: "sm" }), "rounded-xl px-3")}
             >
-              <LogIn className="size-4" /> Login
+              <LogIn className="size-4" /> {t("nav.login")}
             </Link>
           )}
+
+          <LanguageSwitcher />
 
           <Button
             type="button"
@@ -236,7 +243,7 @@ export function Navbar() {
                   : "bg-card text-muted-foreground ring-1 ring-border/70"
               )}
             >
-              {link.label}
+              {t(link.key)}
             </Link>
           );
         })}

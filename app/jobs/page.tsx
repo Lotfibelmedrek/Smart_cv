@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import { useI18n } from "@/components/i18n-provider";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { SkillBadge } from "@/components/ui/SkillBadge";
 import { buttonVariants } from "@/components/ui/button";
@@ -138,6 +139,7 @@ function matchTone(score: number) {
 }
 
 export default function JobsPage() {
+  const { t, locale } = useI18n();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [filters, setFilters] = useState<JobFilters>({ wilayas: [], levels: [], contracts: [] });
   const [matches, setMatches] = useState<Record<number, MatchInfo>>({});
@@ -162,7 +164,7 @@ export default function JobsPage() {
         ]);
 
         if (!jobsResponse.ok) {
-          throw new Error("Impossible de charger les offres.");
+          throw new Error("jobs.error");
         }
 
         const payload = (await jobsResponse.json()) as {
@@ -228,9 +230,9 @@ export default function JobsPage() {
             }
           }
         }
-      } catch (err) {
+      } catch {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Erreur inconnue.");
+          setError("jobs.error");
           setIsLoading(false);
         }
       }
@@ -308,25 +310,24 @@ export default function JobsPage() {
     <PageTransition className="space-y-8">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Offres d&apos;emploi tech en Algérie</h1>
+          <h1 className="text-3xl font-bold">{t("jobs.title")}</h1>
           <p className="mt-1 max-w-2xl text-muted-foreground">
-            {jobs.length} offres réelles du marché local, classées par similarité sémantique avec
-            votre CV : compétences, niveau et secteur, pas seulement des mots-clés.
+            {t("jobs.subtitle", { count: jobs.length })}
           </p>
         </div>
 
         {candidate ? (
           <span className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
             <Target className="size-4" />
-            {isMatching ? "Matching en cours…" : "Matching activé sur votre CV"}
+            {isMatching ? t("jobs.matchingLoading") : t("jobs.matchingOn")}
           </span>
         ) : (
           <Link
             href="/upload"
             className={cn(buttonVariants({ variant: "default" }), "rounded-xl")}
           >
-            <Sparkles className="mr-2 size-4" />
-            Analyser mon CV pour matcher
+            <Sparkles className="me-2 size-4" />
+            {t("jobs.analyzeCta")}
           </Link>
         )}
       </section>
@@ -339,7 +340,7 @@ export default function JobsPage() {
             </span>
             <div>
               <p className="text-2xl font-bold">{jobs.length}</p>
-              <p className="text-xs text-muted-foreground">offres publiées</p>
+              <p className="text-xs text-muted-foreground">{t("jobs.statOffers")}</p>
             </div>
           </CardContent>
         </Card>
@@ -351,7 +352,7 @@ export default function JobsPage() {
             </span>
             <div>
               <p className="text-2xl font-bold">{totalCompanies}</p>
-              <p className="text-xs text-muted-foreground">entreprises qui recrutent</p>
+              <p className="text-xs text-muted-foreground">{t("jobs.statCompanies")}</p>
             </div>
           </CardContent>
         </Card>
@@ -363,7 +364,7 @@ export default function JobsPage() {
             </span>
             <div>
               <p className="text-2xl font-bold">{currencyFormatter.format(averageSalary)}</p>
-              <p className="text-xs text-muted-foreground">salaire moyen (DZD / mois)</p>
+              <p className="text-xs text-muted-foreground">{t("jobs.statSalary")}</p>
             </div>
           </CardContent>
         </Card>
@@ -372,12 +373,12 @@ export default function JobsPage() {
       <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
         <CardContent className="grid gap-3 pt-6 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
           <label className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Poste, entreprise, compétence…"
-              className="h-10 w-full rounded-xl border border-border/70 bg-background pl-9 pr-3 text-sm outline-none focus:border-primary"
+              placeholder={t("jobs.searchPlaceholder")}
+              className="h-10 w-full rounded-xl border border-border/70 bg-background ps-9 pe-3 text-sm outline-none focus:border-primary"
             />
           </label>
 
@@ -385,9 +386,9 @@ export default function JobsPage() {
             value={wilaya}
             onChange={(event) => setWilaya(event.target.value)}
             className="h-10 rounded-xl border border-border/70 bg-background px-3 text-sm outline-none focus:border-primary"
-            aria-label="Filtrer par wilaya"
+            aria-label={t("jobs.filterWilaya")}
           >
-            <option value={ALL}>Toutes les wilayas</option>
+            <option value={ALL}>{t("jobs.allWilayas")}</option>
             {filters.wilayas.map((item) => (
               <option key={item} value={item}>
                 {item}
@@ -399,9 +400,9 @@ export default function JobsPage() {
             value={level}
             onChange={(event) => setLevel(event.target.value)}
             className="h-10 rounded-xl border border-border/70 bg-background px-3 text-sm outline-none focus:border-primary"
-            aria-label="Filtrer par niveau"
+            aria-label={t("jobs.filterLevel")}
           >
-            <option value={ALL}>Tous les niveaux</option>
+            <option value={ALL}>{t("jobs.allLevels")}</option>
             {filters.levels.map((item) => (
               <option key={item} value={item}>
                 {item}
@@ -413,9 +414,9 @@ export default function JobsPage() {
             value={contract}
             onChange={(event) => setContract(event.target.value)}
             className="h-10 rounded-xl border border-border/70 bg-background px-3 text-sm outline-none focus:border-primary"
-            aria-label="Filtrer par contrat"
+            aria-label={t("jobs.filterContract")}
           >
-            <option value={ALL}>Tous les contrats</option>
+            <option value={ALL}>{t("jobs.allContracts")}</option>
             {filters.contracts.map((item) => (
               <option key={item} value={item}>
                 {item}
@@ -433,15 +434,17 @@ export default function JobsPage() {
               !hasActiveFilters && "opacity-50"
             )}
           >
-            <X className="mr-2 size-4" />
-            Réinitialiser
+            <X className="me-2 size-4" />
+            {t("common.reset")}
           </button>
         </CardContent>
       </Card>
 
       {error ? (
         <Card className="rounded-xl border-red-400/40 bg-red-500/5">
-          <CardContent className="pt-6 text-sm text-red-600 dark:text-red-300">{error}</CardContent>
+          <CardContent className="pt-6 text-sm text-red-600 dark:text-red-300">
+            {t("jobs.error")}
+          </CardContent>
         </Card>
       ) : null}
 
@@ -454,10 +457,8 @@ export default function JobsPage() {
       ) : visibleJobs.length === 0 ? (
         <Card className="rounded-xl border-border/70 bg-card/80">
           <CardHeader>
-            <CardTitle>Aucune offre ne correspond</CardTitle>
-            <CardDescription>
-              Essayez d&apos;élargir vos filtres ou de rechercher une autre compétence.
-            </CardDescription>
+            <CardTitle>{t("jobs.emptyTitle")}</CardTitle>
+            <CardDescription>{t("jobs.emptyDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
             <button
@@ -465,7 +466,7 @@ export default function JobsPage() {
               onClick={resetFilters}
               className={cn(buttonVariants({ variant: "outline" }), "rounded-xl")}
             >
-              Voir toutes les offres
+              {t("jobs.showAll")}
             </button>
           </CardContent>
         </Card>
@@ -503,7 +504,9 @@ export default function JobsPage() {
                         )}
                       >
                         <p className="text-base font-bold leading-none">{match.match_score}%</p>
-                        <p className="mt-1 text-[10px] uppercase tracking-wide">match</p>
+                        <p className="mt-1 text-[10px] uppercase tracking-wide">
+                          {t("jobs.match")}
+                        </p>
                       </div>
                     ) : null}
                   </div>
@@ -549,7 +552,10 @@ export default function JobsPage() {
 
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span className="text-xs text-muted-foreground">
-                      Publiée le {new Date(job.posted_at).toLocaleDateString("fr-FR")}
+                      {t("jobs.published")}{" "}
+                      {new Date(job.posted_at).toLocaleDateString(
+                        locale === "ar" ? "ar-DZ" : locale === "en" ? "en-GB" : "fr-FR"
+                      )}
                     </span>
 
                     <div className="flex gap-2">
@@ -560,15 +566,15 @@ export default function JobsPage() {
                           rel="noreferrer"
                           className={cn(buttonVariants({ variant: "outline", size: "sm" }), "rounded-xl")}
                         >
-                          Postuler
+                          {t("jobs.apply")}
                         </a>
                       ) : null}
                       <Link
                         href={`/tailor?job=${job.id}`}
                         className={cn(buttonVariants({ size: "sm" }), "rounded-xl")}
                       >
-                        <Sparkles className="mr-1.5 size-3.5" />
-                        CV sur-mesure
+                        <Sparkles className="me-1.5 size-3.5" />
+                        {t("jobs.tailor")}
                       </Link>
                     </div>
                   </div>

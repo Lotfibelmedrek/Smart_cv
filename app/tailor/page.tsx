@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
+import { useI18n } from "@/components/i18n-provider";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { SkillBadge } from "@/components/ui/SkillBadge";
 import { buttonVariants } from "@/components/ui/button";
@@ -61,8 +62,6 @@ type TailoredCv = {
   tips: string[];
 };
 
-const currencyFormatter = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
-
 function isCandidate(value: unknown): value is Candidate {
   if (!value || typeof value !== "object") {
     return false;
@@ -101,7 +100,15 @@ async function loadCandidate(): Promise<Candidate | null> {
 
 function TailorContent() {
   const searchParams = useSearchParams();
+  const { t, locale } = useI18n();
   const requestedJobId = searchParams.get("job");
+  const currencyFormatter = useMemo(
+    () =>
+      new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : locale === "en" ? "en-US" : "fr-FR", {
+        maximumFractionDigits: 0,
+      }),
+    [locale]
+  );
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobId, setJobId] = useState<number | null>(null);
@@ -212,17 +219,13 @@ function TailorContent() {
     <PageTransition className="space-y-8">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">CV sur-mesure &amp; lettre de motivation</h1>
-          <p className="mt-1 max-w-3xl text-muted-foreground">
-            Choisissez une offre : votre CV est réécrit pour les ATS (mots-clés, compétences en
-            avant, résultats) et une lettre de motivation personnalisée est générée. Export PDF en
-            un clic.
-          </p>
+          <h1 className="text-3xl font-bold">{t("tailor.title")}</h1>
+          <p className="mt-1 max-w-3xl text-muted-foreground">{t("tailor.subtitle")}</p>
         </div>
 
         <Link href="/jobs" className={cn(buttonVariants({ variant: "outline" }), "rounded-xl")}>
-          Voir toutes les offres
-          <ArrowRight className="ml-2 size-4" />
+          {t("tailor.viewJobs")}
+          <ArrowRight className="ms-2 size-4 rtl:rotate-180" />
         </Link>
       </section>
 
@@ -231,22 +234,19 @@ function TailorContent() {
       ) : !candidate ? (
         <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
           <CardHeader>
-            <CardTitle>Aucun CV analysé pour l&apos;instant</CardTitle>
-            <CardDescription>
-              Pour générer un CV personnalisé, analysez d&apos;abord votre CV. Votre dernier
-              résultat est ensuite réutilisé automatiquement.
-            </CardDescription>
+            <CardTitle>{t("tailor.noCvTitle")}</CardTitle>
+            <CardDescription>{t("tailor.noCvDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3">
             <Link href="/upload" className={cn(buttonVariants(), "rounded-xl")}>
-              <Sparkles className="mr-2 size-4" />
-              Analyser mon CV
+              <Sparkles className="me-2 size-4" />
+              {t("tailor.analyze")}
             </Link>
             <Link
               href="/jobs"
               className={cn(buttonVariants({ variant: "outline" }), "rounded-xl")}
             >
-              Parcourir les offres
+              {t("tailor.browse")}
             </Link>
           </CardContent>
         </Card>
@@ -256,11 +256,14 @@ function TailorContent() {
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-lg">
                 <Target className="size-5 text-primary" />
-                Offre ciblée
+                {t("tailor.targetTitle")}
               </CardTitle>
               <CardDescription>
-                Votre profil : {candidate.name} · {candidate.level} · {candidate.experience_years}{" "}
-                an(s) d&apos;expérience
+                {t("tailor.targetDesc", {
+                  name: candidate.name,
+                  level: candidate.level,
+                  years: candidate.experience_years,
+                })}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -269,7 +272,7 @@ function TailorContent() {
                   value={jobId ?? ""}
                   onChange={(event) => setJobId(Number(event.target.value))}
                   className="h-10 min-w-[260px] flex-1 rounded-xl border border-border/70 bg-background px-3 text-sm outline-none focus:border-primary"
-                  aria-label="Choisir une offre"
+                  aria-label={t("tailor.selectOffer")}
                 >
                   {jobs.map((job) => (
                     <option key={job.id} value={job.id}>
@@ -288,8 +291,8 @@ function TailorContent() {
                   disabled={isGenerating || !jobId}
                   className={cn(buttonVariants({ variant: "outline" }), "h-10 rounded-xl")}
                 >
-                  <RefreshCw className={cn("mr-2 size-4", isGenerating && "animate-spin")} />
-                  Régénérer
+                  <RefreshCw className={cn("me-2 size-4", isGenerating && "animate-spin")} />
+                  {t("tailor.regenerate")}
                 </button>
               </div>
 
@@ -335,7 +338,7 @@ function TailorContent() {
                 <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
                   <CardContent className="pt-6">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Score ATS avant
+                      {t("tailor.atsBefore")}
                     </p>
                     <p className="mt-2 text-3xl font-bold">{tailored.atsScoreBefore}%</p>
                     <div className="mt-3 h-2 w-full rounded-full bg-muted">
@@ -350,7 +353,7 @@ function TailorContent() {
                 <Card className="rounded-xl border-emerald-400/40 bg-emerald-500/5 shadow-sm">
                   <CardContent className="pt-6">
                     <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-                      Score ATS après adaptation
+                      {t("tailor.atsAfter")}
                     </p>
                     <p className="mt-2 text-3xl font-bold text-emerald-700 dark:text-emerald-300">
                       {tailored.atsScoreAfter}%
@@ -367,13 +370,13 @@ function TailorContent() {
                 <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
                   <CardContent className="pt-6">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Gain estimé
+                      {t("tailor.gain")}
                     </p>
-                    <p className="mt-2 text-3xl font-bold text-primary">+{Math.max(0, atsGain)} pts</p>
+                    <p className="mt-2 text-3xl font-bold text-primary">
+                      +{Math.max(0, atsGain)}%
+                    </p>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {llmUsed
-                        ? "Contenu optimisé par IA générative."
-                        : "Optimisation locale par mots-clés et structure ATS."}
+                      {llmUsed ? t("tailor.aiOptimized") : t("tailor.localOptimized")}
                     </p>
                   </CardContent>
                 </Card>
@@ -386,7 +389,7 @@ function TailorContent() {
                       <div>
                         <CardTitle className="flex items-center gap-2 text-lg">
                           <FileText className="size-5 text-primary" />
-                          CV adapté à l&apos;offre
+                          {t("tailor.cvTitle")}
                         </CardTitle>
                         <CardDescription>{tailored.headline}</CardDescription>
                       </div>
@@ -399,7 +402,7 @@ function TailorContent() {
                         }}
                         className={cn(buttonVariants({ size: "sm" }), "rounded-xl")}
                       >
-                        <Download className="mr-1.5 size-3.5" />
+                        <Download className="me-1.5 size-3.5" />
                         PDF
                       </button>
                     </div>
@@ -407,16 +410,16 @@ function TailorContent() {
                   <CardContent className="space-y-4 text-sm">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Accroche
+                        {t("tailor.profile")}
                       </p>
                       <p className="mt-1 text-muted-foreground">{tailored.summary}</p>
                     </div>
 
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Points forts
+                        {t("tailor.strengths")}
                       </p>
-                      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
+                      <ul className="mt-2 list-disc space-y-1.5 ps-5 text-muted-foreground">
                         {tailored.bullets.map((bullet) => (
                           <li key={bullet}>{bullet}</li>
                         ))}
@@ -425,7 +428,7 @@ function TailorContent() {
 
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Mots-clés ATS à intégrer
+                        {t("tailor.keywords")}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {tailored.keywords.map((keyword) => (
@@ -437,9 +440,9 @@ function TailorContent() {
                     <div className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground">
                       <p className="flex items-center gap-2 font-semibold text-foreground">
                         <Lightbulb className="size-4 text-amber-500" />
-                        Conseils de personnalisation
+                        {t("tailor.tips")}
                       </p>
-                      <ul className="mt-2 list-disc space-y-1 pl-4">
+                      <ul className="mt-2 list-disc space-y-1 ps-4">
                         {tailored.tips.map((tip) => (
                           <li key={tip}>{tip}</li>
                         ))}
@@ -454,10 +457,12 @@ function TailorContent() {
                       <div>
                         <CardTitle className="flex items-center gap-2 text-lg">
                           <Mail className="size-5 text-primary" />
-                          Lettre de motivation
+                          {t("tailor.coverTitle")}
                         </CardTitle>
                         <CardDescription>
-                          Personnalisée pour {selectedJob?.company ?? "l'entreprise"}
+                          {t("tailor.coverDesc", {
+                            company: selectedJob?.company ?? "—",
+                          })}
                         </CardDescription>
                       </div>
                       <button
@@ -469,7 +474,7 @@ function TailorContent() {
                         }}
                         className={cn(buttonVariants({ size: "sm" }), "rounded-xl")}
                       >
-                        <Download className="mr-1.5 size-3.5" />
+                        <Download className="me-1.5 size-3.5" />
                         PDF
                       </button>
                     </div>
@@ -486,14 +491,14 @@ function TailorContent() {
                         )}&company=${encodeURIComponent(selectedJob?.company ?? "")}`}
                         className={cn(buttonVariants(), "rounded-xl")}
                       >
-                        <BadgeCheck className="mr-2 size-4" />
-                        Préparer l&apos;entretien
+                        <BadgeCheck className="me-2 size-4" />
+                        {t("tailor.prepareInterview")}
                       </Link>
                       <Link
                         href="/jobs"
                         className={cn(buttonVariants({ variant: "outline" }), "rounded-xl")}
                       >
-                        Changer d&apos;offre
+                        {t("tailor.changeOffer")}
                       </Link>
                     </div>
                   </CardContent>

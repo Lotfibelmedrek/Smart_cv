@@ -60,7 +60,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="fr" dir="ltr" suppressHydrationWarning>
       <body className={`${inter.variable} bg-background font-sans text-foreground antialiased`}>
         <Providers>
           <div className="relative min-h-screen overflow-hidden">

@@ -15,9 +15,11 @@ import {
 } from "lucide-react";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useI18n } from "@/components/i18n-provider";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { TranslationKey } from "@/lib/i18n";
 import { downloadInterviewSummaryPdf } from "@/lib/pdf-export";
 import { cn } from "@/lib/utils";
 
@@ -54,10 +56,10 @@ type SpeechRecognitionLike = {
   onend: (() => void) | null;
 };
 
-const KIND_LABELS: Record<QuestionKind, string> = {
-  intro: "Présentation",
-  technical: "Technique",
-  behavioral: "Comportemental",
+const KIND_LABELS: Record<QuestionKind, TranslationKey> = {
+  intro: "interview.kindIntro",
+  technical: "interview.kindTechnical",
+  behavioral: "interview.kindBehavioral",
 };
 
 const KIND_STYLES: Record<QuestionKind, string> = {
@@ -82,30 +84,34 @@ function scoreTone(score: number) {
   return "text-red-600 dark:text-red-400";
 }
 
-function summarize(records: AnswerRecord[]) {
+function summarize(
+  records: AnswerRecord[],
+  t: (key: TranslationKey, vars?: Record<string, string | number>) => string
+) {
   if (records.length === 0) {
-    return { average: 0, label: "À démarrer", feedback: "Aucune réponse enregistrée." };
+    return {
+      average: 0,
+      label: t("interview.levelStarting"),
+      feedback: t("interview.noAnswer"),
+    };
   }
 
   const average =
     Math.round((records.reduce((sum, record) => sum + record.evaluation.score, 0) / records.length) * 10) /
     10;
 
-  let label = "À retravailler";
-  if (average >= 8) {
-    label = "Excellent";
-  } else if (average >= 6.5) {
-    label = "Bon niveau";
-  } else if (average >= 5) {
-    label = "Correct";
-  }
+  let label = t("interview.levelRetry");
+  let feedback = t("interview.feedbackLow");
 
-  const feedback =
-    average >= 8
-      ? "Très bon entretien ! Continuez à illustrer vos réponses avec des résultats chiffrés."
-      : average >= 6.5
-      ? "Bon entretien. Travaillez encore la structure STAR et les exemples concrets."
-      : "Entretien à retravailler : préparez des exemples précis et détaillés pour chaque compétence.";
+  if (average >= 8) {
+    label = t("interview.levelExcellent");
+    feedback = t("interview.feedbackHigh");
+  } else if (average >= 6.5) {
+    label = t("interview.levelGood");
+    feedback = t("interview.feedbackMid");
+  } else if (average >= 5) {
+    label = t("interview.levelFair");
+  }
 
   return { average, label, feedback };
 }
@@ -144,6 +150,8 @@ async function loadCandidateSkills(): Promise<string[]> {
 
 function InterviewContent() {
   const searchParams = useSearchParams();
+  const { t, locale } = useI18n();
+  const speechLocale = locale === "ar" ? "ar-DZ" : locale === "en" ? "en-US" : "fr-FR";
 
   const [targetRole, setTargetRole] = useState(searchParams.get("role") ?? "");
   const [company, setCompany] = useState(searchParams.get("company") ?? "");
@@ -187,23 +195,26 @@ function InterviewContent() {
   }, []);
 
   const currentQuestion = questions[currentIndex] ?? null;
-  const summary = useMemo(() => summarize(records), [records]);
+  const summary = useMemo(() => summarize(records, t), [records, t]);
 
-  const speak = useCallback((text: string) => {
-    try {
-      const synth = window.speechSynthesis;
-      if (!synth) {
-        return;
+  const speak = useCallback(
+    (text: string) => {
+      try {
+        const synth = window.speechSynthesis;
+        if (!synth) {
+          return;
+        }
+        synth.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = speechLocale;
+        utterance.rate = 1;
+        synth.speak(utterance);
+      } catch {
+        // Speech synthesis is optional.
       }
-      synth.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "fr-FR";
-      utterance.rate = 1;
-      synth.speak(utterance);
-    } catch {
-      // Speech synthesis is optional.
-    }
-  }, []);
+    },
+    [speechLocale]
+  );
 
   const toggleDictation = useCallback(() => {
     if (isListening) {
@@ -221,15 +232,13 @@ function InterviewContent() {
     const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
 
     if (!Recognition) {
-      setError(
-        "La dictée vocale n'est pas disponible sur ce navigateur. Vous pouvez écrire votre réponse."
-      );
+      setError(t("interview.voiceUnavailable"));
       return;
     }
 
     try {
       const recognition = new Recognition();
-      recognition.lang = "fr-FR";
+      recognition.lang = speechLocale;
       recognition.continuous = true;
       recognition.interimResults = false;
       recognition.onresult = (event) => {
@@ -254,16 +263,16 @@ function InterviewContent() {
       setIsListening(true);
       setError(null);
     } catch {
-      setError("Impossible de démarrer la dictée vocale sur ce navigateur.");
+      setError(t("interview.voiceStartError"));
       setIsListening(false);
     }
-  }, [isListening]);
+  }, [isListening, speechLocale, t]);
 
   async function startInterview() {
     const role = targetRole.trim();
 
     if (!role) {
-      setError("Indiquez le poste visé pour démarrer l'entretien.");
+      setError(t("interview.requiredRole"));
       return;
     }
 
@@ -288,7 +297,7 @@ function InterviewContent() {
       };
 
       if (!response.ok || !payload.questions || payload.questions.length === 0) {
-        throw new Error(payload.error ?? "Impossible de générer les questions.");
+        throw new Error(payload.error ?? t("interview.generateError"));
       }
 
       setQuestions(payload.questions);
@@ -298,7 +307,7 @@ function InterviewContent() {
       setCurrentEvaluation(null);
       setPhase("running");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Une erreur est survenue.");
+      setError(err instanceof Error ? err.message : t("common.error"));
     } finally {
       setIsLoading(false);
     }
@@ -310,7 +319,7 @@ function InterviewContent() {
     }
 
     if (!answer.trim()) {
-      setError("Écrivez ou dictez votre réponse avant de valider.");
+      setError(t("interview.requiredAnswer"));
       return;
     }
 
@@ -329,7 +338,7 @@ function InterviewContent() {
       const payload = (await response.json()) as { evaluation?: Evaluation; error?: string };
 
       if (!response.ok || !payload.evaluation) {
-        throw new Error(payload.error ?? "L'évaluation a échoué.");
+        throw new Error(payload.error ?? t("interview.evaluateError"));
       }
 
       setCurrentEvaluation(payload.evaluation);
@@ -338,7 +347,7 @@ function InterviewContent() {
         { question: currentQuestion, answer, evaluation: payload.evaluation as Evaluation },
       ]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Une erreur est survenue.");
+      setError(err instanceof Error ? err.message : t("common.error"));
     } finally {
       setIsLoading(false);
     }
@@ -373,65 +382,58 @@ function InterviewContent() {
     <PageTransition className="space-y-8">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Simulateur d&apos;entretien IA</h1>
-          <p className="mt-1 max-w-3xl text-muted-foreground">
-            Générez des questions à partir de votre CV et du poste visé, répondez à l&apos;écrit ou
-            à la voix, et recevez un feedback structuré (méthode STAR, mots-clés, résultats
-            chiffrés) avec un score.
-          </p>
+          <h1 className="text-3xl font-bold">{t("interview.title")}</h1>
+          <p className="mt-1 max-w-3xl text-muted-foreground">{t("interview.subtitle")}</p>
         </div>
 
         <Link
           href="/interview"
           className={cn(buttonVariants({ variant: "outline" }), "rounded-xl")}
         >
-          <RotateCcw className="mr-2 size-4" />
-          Recommencer
+          <RotateCcw className="me-2 size-4" />
+          {t("interview.restart")}
         </Link>
       </section>
 
       {phase === "setup" ? (
         <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
           <CardHeader>
-            <CardTitle className="text-xl">Préparer votre entretien</CardTitle>
-            <CardDescription>
-              Ces informations servent à personnaliser les questions. Les compétences sont
-              pré-remplies depuis votre dernier CV analysé.
-            </CardDescription>
+            <CardTitle className="text-xl">{t("interview.setupTitle")}</CardTitle>
+            <CardDescription>{t("interview.setupDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-1.5 text-sm">
-                <span className="font-medium">Poste visé *</span>
+                <span className="font-medium">{t("interview.role")}</span>
                 <input
                   value={targetRole}
                   onChange={(event) => setTargetRole(event.target.value)}
-                  placeholder="Ex : Développeur Backend Python"
+                  placeholder={t("interview.rolePlaceholder")}
                   className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm outline-none focus:border-primary"
                 />
               </label>
 
               <label className="space-y-1.5 text-sm">
-                <span className="font-medium">Entreprise (optionnel)</span>
+                <span className="font-medium">{t("interview.company")}</span>
                 <input
                   value={company}
                   onChange={(event) => setCompany(event.target.value)}
-                  placeholder="Ex : Yassir"
+                  placeholder={t("interview.companyPlaceholder")}
                   className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm outline-none focus:border-primary"
                 />
               </label>
             </div>
 
             <label className="block space-y-1.5 text-sm">
-              <span className="font-medium">Compétences à cibler (séparées par des virgules)</span>
+              <span className="font-medium">{t("interview.skills")}</span>
               <input
                 value={skillsInput}
                 onChange={(event) => setSkillsInput(event.target.value)}
-                placeholder="Python, FastAPI, PostgreSQL, Docker"
+                placeholder={t("interview.skillsPlaceholder")}
                 className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm outline-none focus:border-primary"
               />
               <span className="block text-xs text-muted-foreground">
-                Laissez vide pour que l&apos;outil déduise les compétences clés du poste.
+                {t("interview.skillsHint")}
               </span>
             </label>
 
@@ -447,8 +449,8 @@ function InterviewContent() {
               disabled={isLoading}
               className={cn(buttonVariants({ size: "lg" }), "rounded-xl")}
             >
-              {isLoading ? "Génération des questions…" : "Démarrer l'entretien"}
-              <ArrowRight className="ml-2 size-4" />
+              {isLoading ? t("interview.generating") : t("interview.start")}
+              <ArrowRight className="ms-2 size-4 rtl:rotate-180" />
             </button>
           </CardContent>
         </Card>
@@ -460,9 +462,14 @@ function InterviewContent() {
             <CardContent className="space-y-3 pt-6">
               <div className="flex items-center justify-between text-sm">
                 <span className="font-medium">
-                  Question {currentIndex + 1} / {questions.length}
+                  {t("interview.question", {
+                    current: currentIndex + 1,
+                    total: questions.length,
+                  })}
                 </span>
-                <span className="text-muted-foreground">{progressPercent}% complété</span>
+                <span className="text-muted-foreground">
+                  {t("interview.completed", { percent: progressPercent })}
+                </span>
               </div>
               <div className="h-2 w-full rounded-full bg-muted">
                 <div
@@ -482,7 +489,7 @@ function InterviewContent() {
                     KIND_STYLES[currentQuestion.kind]
                   )}
                 >
-                  {KIND_LABELS[currentQuestion.kind]}
+                  {t(KIND_LABELS[currentQuestion.kind])}
                 </span>
 
                 <button
@@ -490,15 +497,12 @@ function InterviewContent() {
                   onClick={() => speak(currentQuestion.text)}
                   className={cn(buttonVariants({ variant: "outline", size: "sm" }), "rounded-xl")}
                 >
-                  <Volume2 className="mr-1.5 size-3.5" />
-                  Écouter
+                  <Volume2 className="me-1.5 size-3.5" />
+                  {t("interview.listen")}
                 </button>
               </div>
               <CardTitle className="pt-2 text-xl leading-snug">{currentQuestion.text}</CardTitle>
-              <CardDescription>
-                Répondez en 1 à 2 minutes. Structurez avec la méthode STAR : Situation, Tâche,
-                Action, Résultat.
-              </CardDescription>
+              <CardDescription>{t("interview.starTip")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <textarea
@@ -506,7 +510,7 @@ function InterviewContent() {
                 onChange={(event) => setAnswer(event.target.value)}
                 disabled={Boolean(currentEvaluation)}
                 rows={7}
-                placeholder="Écrivez votre réponse ici…"
+                placeholder={t("interview.answerPlaceholder")}
                 className="w-full resize-y rounded-xl border border-border/70 bg-background p-3 text-sm outline-none focus:border-primary disabled:opacity-80"
               />
 
@@ -523,16 +527,16 @@ function InterviewContent() {
                   >
                     {isListening ? (
                       <>
-                        <MicOff className="mr-2 size-4" /> Arrêter la dictée
+                        <MicOff className="me-2 size-4" /> {t("interview.stopDictation")}
                       </>
                     ) : (
                       <>
-                        <Mic className="mr-2 size-4" /> Dicter ma réponse
+                        <Mic className="me-2 size-4" /> {t("interview.dictate")}
                       </>
                     )}
                   </button>
                   <span className="text-xs text-muted-foreground">
-                    {answer.trim().split(/\s+/).filter(Boolean).length} mot(s)
+                    {answer.trim().split(/\s+/).filter(Boolean).length} {t("interview.words")}
                   </span>
                 </div>
 
@@ -543,8 +547,8 @@ function InterviewContent() {
                     disabled={isLoading || !answer.trim()}
                     className={cn(buttonVariants(), "rounded-xl")}
                   >
-                    <Send className="mr-2 size-4" />
-                    {isLoading ? "Évaluation…" : "Valider ma réponse"}
+                    <Send className="me-2 size-4" />
+                    {isLoading ? t("interview.evaluating") : t("interview.submit")}
                   </button>
                 ) : null}
               </div>
@@ -561,7 +565,7 @@ function InterviewContent() {
             <Card className="rounded-xl border-primary/30 bg-card/80 shadow-sm">
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <CardTitle className="text-lg">Feedback de l&apos;IA</CardTitle>
+                  <CardTitle className="text-lg">{t("interview.feedback")}</CardTitle>
                   <span className={cn("text-2xl font-bold", scoreTone(currentEvaluation.score))}>
                     {currentEvaluation.score.toFixed(1)}/10
                   </span>
@@ -571,26 +575,26 @@ function InterviewContent() {
               <CardContent className="grid gap-4 md:grid-cols-2">
                 <div className="rounded-xl bg-emerald-500/5 p-4">
                   <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                    <CheckCircle2 className="size-4" /> Points forts
+                    <CheckCircle2 className="size-4" /> {t("interview.strengths")}
                   </p>
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                  <ul className="mt-2 list-disc space-y-1 ps-5 text-sm text-muted-foreground">
                     {currentEvaluation.strengths.length > 0 ? (
                       currentEvaluation.strengths.map((item) => <li key={item}>{item}</li>)
                     ) : (
-                      <li>Aucun point fort détecté automatiquement.</li>
+                      <li>{t("interview.noStrength")}</li>
                     )}
                   </ul>
                 </div>
 
                 <div className="rounded-xl bg-amber-500/5 p-4">
                   <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">
-                    À améliorer
+                    {t("interview.improvements")}
                   </p>
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                  <ul className="mt-2 list-disc space-y-1 ps-5 text-sm text-muted-foreground">
                     {currentEvaluation.improvements.length > 0 ? (
                       currentEvaluation.improvements.map((item) => <li key={item}>{item}</li>)
                     ) : (
-                      <li>Continuez sur cette lancée !</li>
+                      <li>{t("interview.keepGoing")}</li>
                     )}
                   </ul>
                 </div>
@@ -602,9 +606,9 @@ function InterviewContent() {
                     className={cn(buttonVariants({ size: "lg" }), "w-full rounded-xl sm:w-auto")}
                   >
                     {currentIndex + 1 >= questions.length
-                      ? "Voir mon bilan"
-                      : "Question suivante"}
-                    <ArrowRight className="ml-2 size-4" />
+                      ? t("interview.seeSummary")
+                      : t("interview.next")}
+                    <ArrowRight className="ms-2 size-4 rtl:rotate-180" />
                   </button>
                 </div>
               </CardContent>
@@ -617,17 +621,20 @@ function InterviewContent() {
         <div className="space-y-6">
           <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-xl">Bilan de votre entretien</CardTitle>
+              <CardTitle className="text-xl">{t("interview.summaryTitle")}</CardTitle>
               <CardDescription>
-                Poste : {targetRole}
-                {company ? ` · ${company}` : ""} · {records.length} question(s) traitée(s)
+                {t("interview.summaryDesc", {
+                  role: targetRole,
+                  company: company ? ` · ${company}` : "",
+                  count: records.length,
+                })}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="rounded-xl bg-muted/60 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Score moyen
+                    {t("interview.avgScore")}
                   </p>
                   <p className={cn("mt-1 text-4xl font-bold", scoreTone(summary.average))}>
                     {summary.average.toFixed(1)}
@@ -636,13 +643,13 @@ function InterviewContent() {
                 </div>
                 <div className="rounded-xl bg-muted/60 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Niveau global
+                    {t("interview.level")}
                   </p>
                   <p className="mt-2 text-2xl font-bold">{summary.label}</p>
                 </div>
                 <div className="rounded-xl bg-muted/60 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Recommandation
+                    {t("interview.recommendation")}
                   </p>
                   <p className="mt-2 text-sm text-muted-foreground">{summary.feedback}</p>
                 </div>
@@ -670,23 +677,23 @@ function InterviewContent() {
                   }
                   className={cn(buttonVariants(), "rounded-xl")}
                 >
-                  <Download className="mr-2 size-4" />
-                  Télécharger le rapport PDF
+                  <Download className="me-2 size-4" />
+                  {t("interview.downloadReport")}
                 </button>
                 <button
                   type="button"
                   onClick={restart}
                   className={cn(buttonVariants({ variant: "outline" }), "rounded-xl")}
                 >
-                  <RotateCcw className="mr-2 size-4" />
-                  Refaire un entretien
+                  <RotateCcw className="me-2 size-4" />
+                  {t("interview.redo")}
                 </button>
                 <Link
                   href="/jobs"
                   className={cn(buttonVariants({ variant: "outline" }), "rounded-xl")}
                 >
-                  <ArrowLeft className="mr-2 size-4" />
-                  Retour aux offres
+                  <ArrowLeft className="me-2 size-4 rtl:rotate-180" />
+                  {t("interview.backToJobs")}
                 </Link>
               </div>
             </CardContent>
@@ -699,7 +706,10 @@ function InterviewContent() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Question {index + 1} · {KIND_LABELS[record.question.kind]}
+                        {t("interview.questionLabel", {
+                          index: index + 1,
+                          kind: t(KIND_LABELS[record.question.kind]),
+                        })}
                       </p>
                       <CardTitle className="mt-1 text-base leading-snug">
                         {record.question.text}
@@ -717,13 +727,13 @@ function InterviewContent() {
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
                   <div className="rounded-xl bg-muted/50 p-3 text-muted-foreground">
-                    <p className="font-medium text-foreground">Votre réponse</p>
+                    <p className="font-medium text-foreground">{t("interview.yourAnswer")}</p>
                     <p className="mt-1 whitespace-pre-wrap">{record.answer}</p>
                   </div>
                   <p className="text-muted-foreground">{record.evaluation.feedback}</p>
                   {record.evaluation.improvements.length > 0 ? (
                     <p className="text-xs text-amber-700 dark:text-amber-300">
-                      À améliorer : {record.evaluation.improvements.join(" · ")}
+                      {t("interview.improvements")} : {record.evaluation.improvements.join(" · ")}
                     </p>
                   ) : null}
                 </CardContent>
