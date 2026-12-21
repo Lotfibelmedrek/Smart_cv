@@ -28,7 +28,8 @@ export type DomainId =
   | "artisanat"
   | "immobilier"
   | "traduction"
-  | "science";
+  | "science"
+  | "autre";
 
 export type DomainDefinition = {
   id: DomainId;
@@ -386,6 +387,14 @@ export const DOMAINS: DomainDefinition[] = [
       "innovation", "these", "doctorat", "publication", "experimentation", "analyse de donnees",
       "بحث علمي", "باحث", "مختبر", "كيمياء", "فيزياء", "رياضيات", "إحصاء", "أحياء", "علوم",
     ],
+  },
+  {
+    id: "autre",
+    emoji: "💼",
+    fr: "Autres métiers",
+    en: "Other jobs",
+    ar: "مهن أخرى",
+    keywords: [],
   },
 ];
 

@@ -34,6 +34,7 @@ type Job = {
   currency: string;
   skills: string[];
   description: string;
+  source?: string;
   url: string | null;
   posted_at: string;
   category: string;
@@ -75,8 +76,21 @@ type CVResultLike = {
 const ALL = "all";
 const currencyFormatter = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 
-function formatSalary(min: number, max: number, currency: string) {
+function formatSalary(min: number, max: number, currency: string, unknownLabel = "—") {
+  if (min <= 0 && max <= 0) {
+    return unknownLabel;
+  }
   return `${currencyFormatter.format(min)} – ${currencyFormatter.format(max)} ${currency}`;
+}
+
+function sourceLabel(source?: string) {
+  if (!source || source === "seed") {
+    return null;
+  }
+  if (source === "careerjet") {
+    return "Careerjet";
+  }
+  return source.charAt(0).toUpperCase() + source.slice(1);
 }
 
 function profileFromResult(result: CVResultLike, targetRole?: string): CandidateProfile | null {
@@ -565,8 +579,16 @@ export default function JobsPage() {
                       {job.contract_type}
                     </span>
                     <span className="rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary">
-                      {formatSalary(job.salary_min, job.salary_max, job.currency)}
+                      {formatSalary(job.salary_min, job.salary_max, job.currency, t("jobs.salaryUnknown"))}
                     </span>
+                    {sourceLabel(job.source) ? (
+                      <span
+                        className="rounded-full border border-border px-2.5 py-1 font-medium text-muted-foreground"
+                        title="Offre importée automatiquement"
+                      >
+                        {sourceLabel(job.source)}
+                      </span>
+                    ) : null}
                   </div>
                 </CardHeader>
 

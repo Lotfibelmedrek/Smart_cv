@@ -101,6 +101,8 @@ declare global {
   var __smartCvSeedJobs: JobWithEmbedding[] | undefined;
   // eslint-disable-next-line no-var
   var __smartCvJobsSeedPromise: Promise<void> | undefined;
+  // eslint-disable-next-line no-var
+  var __smartCvIngestedJobs: JobWithEmbedding[] | undefined;
 }
 
 type SeedJob = {
@@ -297,6 +299,101 @@ export function getSeedJobs(): JobWithEmbedding[] {
   return global.__smartCvSeedJobs;
 }
 
+/** Embedding local d'une offre (utilisé aussi par l'import d'offres externes). */
+export function buildJobEmbedding(job: JobRecord): number[] {
+  return localEmbedding(jobToText(job));
+}
+
+/**
+ * Stockage mémoire des offres importées, utilisé uniquement quand la base
+ * n'est pas configurée (dev local / tests). En production, les offres vont
+ * dans la table `smartcv_jobs`.
+ */
+export function addInMemoryJobs(
+  incoming: Array<Omit<JobRecord, "id">>
+): { inserted: number; updated: number; skipped: number } {
+  if (!global.__smartCvIngestedJobs) {
+    global.__smartCvIngestedJobs = [];
+  }
+
+  const store = global.__smartCvIngestedJobs;
+  let nextId = store.reduce((max, job) => Math.max(max, job.id), 1_000_000) + 1;
+  let inserted = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  for (const entry of incoming) {
+    const key = entry.url
+      ? `url:${entry.url}`
+      : `key:${entry.title}|${entry.company}|${entry.posted_at}`;
+    const existing = store.find((job) =>
+      job.url ? `url:${job.url}` === key : `key:${job.title}|${job.company}|${job.posted_at}` === key
+    );
+
+    if (existing) {
+      const merged: JobRecord = {
+        ...entry,
+        id: existing.id,
+        skills: entry.skills.length >= existing.skills.length ? entry.skills : existing.skills,
+        description:
+          entry.description.length >= existing.description.length
+            ? entry.description
+            : existing.description,
+        salary_min: entry.salary_min > 0 ? entry.salary_min : existing.salary_min,
+        salary_max: entry.salary_max > 0 ? entry.salary_max : existing.salary_max,
+      };
+      const unchanged =
+        existing.title === merged.title &&
+        existing.company === merged.company &&
+        existing.wilaya === merged.wilaya &&
+        existing.contract_type === merged.contract_type &&
+        existing.level === merged.level &&
+        existing.salary_min === merged.salary_min &&
+        existing.salary_max === merged.salary_max &&
+        existing.currency === merged.currency &&
+        existing.description === merged.description &&
+        existing.category === merged.category &&
+        existing.url === merged.url &&
+        existing.posted_at === merged.posted_at &&
+        JSON.stringify(existing.skills) === JSON.stringify(merged.skills);
+      if (unchanged) {
+        skipped += 1;
+        continue;
+      }
+      Object.assign(existing, { ...merged, embedding: localEmbedding(jobToText(merged)) });
+      updated += 1;
+      continue;
+    }
+
+    const job: JobWithEmbedding = {
+      ...entry,
+      id: nextId,
+      embedding: localEmbedding(jobToText({ ...entry, id: nextId })),
+    };
+    nextId += 1;
+    store.push(job);
+    inserted += 1;
+  }
+
+  return { inserted, updated, skipped };
+}
+
+/** Supprime les offres importées trop anciennes du stockage mémoire (dev). */
+export function pruneInMemoryJobs(maxAgeDays = 30): number {
+  const store = global.__smartCvIngestedJobs;
+  if (!store) {
+    return 0;
+  }
+
+  const cutoff = new Date();
+  cutoff.setUTCDate(cutoff.getUTCDate() - maxAgeDays);
+  const cutoffIso = cutoff.toISOString().slice(0, 10);
+  const kept = store.filter((job) => job.source === "seed" || job.posted_at >= cutoffIso);
+  const removed = store.length - kept.length;
+  global.__smartCvIngestedJobs = kept;
+  return removed;
+}
+
 function mapRow(row: JobRow): JobWithEmbedding | null {
   const job: JobRecord = {
     id: Number(row.id),
@@ -402,7 +499,7 @@ async function ensureJobsSeeded() {
 
 export async function listJobsWithEmbeddings(): Promise<JobWithEmbedding[]> {
   if (!isDatabaseEnabled()) {
-    return getSeedJobs();
+    return [...(global.__smartCvIngestedJobs ?? []), ...getSeedJobs()];
   }
 
   try {

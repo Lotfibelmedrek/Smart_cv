@@ -56,8 +56,19 @@ au premier appel.
 | `TELEGRAM_WEBHOOK_SECRET` | non | Secret vérifié dans l'en-tête `X-Telegram-Bot-Api-Secret-Token`. |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | non | Identifiants WhatsApp Cloud API (Meta). |
 | `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | non | Vérification du webhook et signature `X-Hub-Signature-256`. |
+| `CAREERJET_API_KEY` | non | Clé API Careerjet / Optioncarriere.dz pour importer les offres réelles en continu (sans clé : catalogue local uniquement). |
+| `CAREERJET_LOCALE` | non | Locale Careerjet (défaut `fr_DZ`). |
+| `CRON_SECRET` | non | Secret protégeant `/api/cron/ingest-jobs` (Vercel Cron l'envoie automatiquement en `Authorization: Bearer`). |
+| `JOBS_INGEST_PAGES`, `JOBS_INGEST_PAGE_SIZE`, `JOBS_INGEST_QUERIES` | non | Réglages de l'import (pages par requête, taille de page, requêtes séparées par des virgules). |
 
 Le bot se connecte en enregistrant le webhook : `https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=<URL>/api/bot/telegram&secret_token=<TELEGRAM_WEBHOOK_SECRET>` et, pour WhatsApp, l'URL `<URL>/api/bot/whatsapp` dans Meta. Commandes : `/start`, `/jobs <mots-clés>`, `/match <compétences>`, `/market`, `/lang fr|en|ar`.
+
+Les offres réelles sont importées automatiquement chaque jour par Vercel Cron (`vercel.json`, 05:00 UTC) via `/api/cron/ingest-jobs`, puis enrichies (secteur, compétences, salaire mensuel, wilaya) et ajoutées au catalogue. Import manuel :
+
+```bash
+curl -X POST "https://<URL>/api/cron/ingest-jobs?keywords=infirmier|comptable&pages=1&dryRun=1" \
+  -H "Authorization: Bearer <CRON_SECRET>"
+```
 
 ## Scripts
 
@@ -90,6 +101,7 @@ npx tsc --noEmit   # vérification TypeScript
 | `/api/bot/telegram` | GET / POST | Info bot + webhook Telegram. |
 | `/api/bot/whatsapp` | GET / POST | Vérification Meta (`hub.challenge`) + webhook WhatsApp. |
 | `/api/bot/status` | GET | État de configuration des canaux et URLs de webhook. |
+| `/api/cron/ingest-jobs` | GET / POST | Importe les offres réelles Careerjet dans `smartcv_jobs` (protégé par `CRON_SECRET` ; `keywords`, `pages`, `pageSize`, `location`, `dryRun`). |
 
 ## Déploiement
 

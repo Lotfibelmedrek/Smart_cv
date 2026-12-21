@@ -27,7 +27,7 @@ export function clamp01(value: number) {
  * Alias de compétences courants (FR/EN, abréviations) pour rapprocher un CV
  * et une offre quel que soit le secteur.
  */
-const SKILL_ALIASES: Record<string, string> = {
+export const SKILL_ALIASES: Record<string, string> = {
   "js": "javascript",
   "ts": "typescript",
   "nodejs": "node.js",

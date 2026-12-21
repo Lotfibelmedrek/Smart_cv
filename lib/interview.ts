@@ -128,6 +128,7 @@ const DOMAIN_SKILL_HINTS: Record<DomainId, string[]> = {
   immobilier: ["négociation immobilière", "gestion locative", "droit immobilier", "prospection"],
   traduction: ["traduction", "relecture", "terminologie", "langues étrangères"],
   science: ["méthodologie scientifique", "expérimentation", "analyse de données", "rédaction scientifique"],
+  autre: ["communication", "organisation", "résolution de problèmes", "adaptabilité"],
 };
 
 const GENERIC_SKILLS = ["communication", "résolution de problèmes", "travail en équipe", "rigueur"];

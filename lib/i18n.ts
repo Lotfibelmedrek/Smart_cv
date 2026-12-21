@@ -63,6 +63,7 @@ const fr = {
   "jobs.apply": "Postuler",
   "jobs.tailor": "CV sur-mesure",
   "jobs.loading": "Chargement des offres…",
+  "jobs.salaryUnknown": "Salaire non communiqué",
 
   "tailor.title": "CV sur-mesure & lettre de motivation",
   "tailor.subtitle":
@@ -338,6 +339,7 @@ const en: Record<TranslationKey, string> = {
   "jobs.apply": "Apply",
   "jobs.tailor": "Tailored CV",
   "jobs.loading": "Loading offers…",
+  "jobs.salaryUnknown": "Salary not disclosed",
 
   "tailor.title": "Tailored CV & cover letter",
   "tailor.subtitle":
@@ -609,6 +611,7 @@ const ar: Record<TranslationKey, string> = {
   "jobs.apply": "تقدّم",
   "jobs.tailor": "سيرة مخصصة",
   "jobs.loading": "جارٍ تحميل العروض…",
+  "jobs.salaryUnknown": "الراتب غير معلن",
 
   "tailor.title": "سيرة ذاتية مخصصة ورسالة تحفيزية",
   "tailor.subtitle":
