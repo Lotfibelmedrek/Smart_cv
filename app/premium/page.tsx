@@ -50,16 +50,29 @@ export default function PremiumPage() {
     let cancelled = false;
 
     async function load() {
-      try {
-        const response = await fetch("/api/premium/status", { cache: "no-store" });
-        const payload = (await response.json()) as StatusPayload;
-        if (!cancelled) {
+      const justPaid = new URLSearchParams(window.location.search).get("success") === "1";
+      // Après le retour de Chargily, le webhook peut arriver avec un léger
+      // retard : on interroge le statut quelques secondes avant d'abandonner.
+      const attempts = justPaid ? 6 : 1;
+
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
+        try {
+          const response = await fetch("/api/premium/status", { cache: "no-store" });
+          const payload = (await response.json()) as StatusPayload;
+          if (cancelled) {
+            return;
+          }
           setStatus(payload);
+          if (!justPaid || payload.active) {
+            return;
+          }
+        } catch {
+          if (!cancelled && attempt === attempts - 1) {
+            setStatus({ authenticated: false, demoMode: true });
+          }
         }
-      } catch {
-        if (!cancelled) {
-          setStatus({ authenticated: false, demoMode: true });
-        }
+
+        await new Promise((resolve) => setTimeout(resolve, 1500));
       }
     }
 
