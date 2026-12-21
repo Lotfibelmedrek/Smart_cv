@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { analyzeCvWithAi } from "@/lib/cv-ai";
 import { DEFAULT_DOMAIN, detectDomain, getDomainLabel } from "@/lib/domains";
 import { getSeedJobs, matchJobsForCandidate } from "@/lib/jobs-store";
+import { isLlmEnabled } from "@/lib/llm";
+import { extractPdfText } from "@/lib/pdf-text";
 import { checkRateLimit, getClientIp, rateLimitHeaders } from "@/lib/rate-limit";
-import type { CVResult } from "@/lib/types";
+import type { Candidate, CVResult } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -119,6 +122,83 @@ async function buildDemoResult(fallback: {
       linkedin: null,
       github: null,
     },
+    matches,
+    roadmap,
+  };
+}
+
+/**
+ * Construit le résultat final à partir du profil extrait par l'IA : les
+ * correspondances d'offres et la feuille de route sont calculées sur les
+ * vraies offres (catalogue + offres importées), pas inventées par le LLM.
+ */
+async function buildAiResult(
+  candidate: Candidate,
+  fallback: { fullName: string; dreamCompany: string; targetRole: string }
+): Promise<CVResult> {
+  const domain =
+    detectDomain(`${fallback.targetRole} ${fallback.dreamCompany} ${candidate.skills.join(" ")}`) ??
+    DEFAULT_DOMAIN;
+  const domainLabel = getDomainLabel(domain, "fr");
+
+  const rawMatches = await matchJobsForCandidate(
+    {
+      targetRole: fallback.targetRole,
+      level: candidate.level,
+      skills: candidate.skills,
+      summary: candidate.summary,
+      experienceYears: candidate.experience_years,
+    },
+    12
+  );
+  const preferred = rawMatches.filter((match) => match.category === domain);
+  const selected = (preferred.length > 0 ? preferred : rawMatches).slice(0, 5);
+
+  const matches: CVResult["matches"] = selected.map((match) => ({
+    id: match.id,
+    title: match.title,
+    company: match.company,
+    score: match.match_score,
+    skills_match: match.skills_match,
+    skills_missing: match.skills_missing,
+    comment: match.comment,
+  }));
+
+  const missingTally = new Map<string, number>();
+  for (const match of selected) {
+    for (const skill of match.skills_missing) {
+      missingTally.set(skill, (missingTally.get(skill) ?? 0) + 1);
+    }
+  }
+  const roadmapSkills = Array.from(missingTally.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([skill]) => skill);
+
+  const demand = new Map<string, number>();
+  for (const job of getSeedJobs()) {
+    for (const skill of job.skills) {
+      const key = skill.trim();
+      if (key) {
+        demand.set(key, (demand.get(key) ?? 0) + 1);
+      }
+    }
+  }
+
+  const roadmap: CVResult["roadmap"] = roadmapSkills.map((skill, index) => ({
+    skill,
+    priority: index === 0 ? "High" : index === 1 ? "Medium" : "Low",
+    companies: Math.max(1, demand.get(skill) ?? 1),
+    time: index === 0 ? "2 semaines" : index === 1 ? "3 semaines" : "1 mois",
+    resource: `https://www.youtube.com/results?search_query=${encodeURIComponent(
+      `formation ${skill} ${domainLabel}`
+    )}`,
+  }));
+
+  return {
+    success: true,
+    analyzed_at: new Date().toISOString(),
+    candidate,
     matches,
     roadmap,
   };
@@ -634,10 +714,53 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "File too large (max 10MB)" }, { status: 400 });
     }
 
-    const webhookUrl = process.env.N8N_WEBHOOK_URL;
+    const webhookUrl = process.env.N8N_WEBHOOK_URL?.trim();
 
     if (!webhookUrl || webhookUrl === "mock") {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      // Analyse réelle via LLM compatible OpenAI (OPENAI_API_KEY) si configuré.
+      if (isLlmEnabled()) {
+        let cvText = "";
+        try {
+          cvText = await extractPdfText(new Uint8Array(await file.arrayBuffer()));
+        } catch (error) {
+          console.warn("[analyze-cv] PDF extraction failed:", error);
+          return NextResponse.json(
+            {
+              error: "Impossible de lire le PDF",
+              details:
+                "Le fichier semble corrompu ou protégé. Réexportez votre CV en PDF texte puis réessayez.",
+            },
+            { status: 422 }
+          );
+        }
+
+        if (cvText.length < 60) {
+          return NextResponse.json(
+            {
+              error: "PDF sans texte exploitable",
+              details:
+                "Votre CV semble être une image scannée. L'analyse IA nécessite un PDF texte (exporté depuis Word, Google Docs, Canva…).",
+            },
+            { status: 422 }
+          );
+        }
+
+        const candidate = await analyzeCvWithAi({
+          text: cvText,
+          fullName,
+          dreamCompany,
+          targetRole,
+        });
+
+        if (candidate) {
+          const result = await buildAiResult(candidate, { fullName, dreamCompany, targetRole });
+          return NextResponse.json(result);
+        }
+
+        console.warn("[analyze-cv] AI analysis failed, falling back to demo result");
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 900));
       const demo = await buildDemoResult({ fullName, dreamCompany, targetRole });
       return NextResponse.json(demo);
     }

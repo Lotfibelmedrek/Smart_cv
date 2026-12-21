@@ -10,7 +10,7 @@ et observatoire du marché tech local.
 
 | Fonctionnalité | Description |
 | --- | --- |
-| Analyse de CV | Upload PDF (≤ 10 Mo), extraction du profil et score d'employabilité (n8n ou mode démo `mock`). |
+| Analyse de CV | Upload PDF (≤ 10 Mo), extraction du profil et score d'employabilité. Avec `OPENAI_API_KEY` : extraction du texte du PDF puis analyse par LLM (profil, compétences, score, résumé) et matching sur les vraies offres ; sinon n8n (`N8N_WEBHOOK_URL`) ou mode démo `mock`. |
 | Offres d'emploi (`/jobs`) | 40 offres tech algériennes (Alger, Oran, Constantine…), filtres wilaya / niveau / contrat, salaires en DZD. |
 | Matching sémantique | Embeddings du CV et des offres (vecteurs 1536 dims, similarité cosinus) + couverture des compétences. Chaque score est expliqué. |
 | CV sur-mesure (`/tailor`) | Réécriture du CV pour une offre (accroche, points forts, mots-clés ATS), score ATS avant/après, lettre de motivation, export PDF. |
@@ -48,8 +48,9 @@ au premier appel.
 | --- | --- | --- |
 | `DATABASE_URL` | non (prod : oui) | Chaîne de connexion PostgreSQL (Supabase pooler). |
 | `AUTH_SESSION_SECRET` | oui en prod | Clé de signature des cookies de session. |
-| `N8N_WEBHOOK_URL` | non | URL du workflow n8n d'analyse ; `mock` pour le mode démo. |
-| `OPENAI_API_KEY` | non | Optionnel : améliore la rédaction du CV sur-mesure. Sinon générateur local. |
+| `N8N_WEBHOOK_URL` | non | URL du workflow n8n d'analyse ; `mock` pour le mode démo. Une vraie URL est prioritaire sur `OPENAI_API_KEY`. |
+| `OPENAI_API_KEY` | non | Active l'**IA réelle** : analyse du CV PDF (texte extrait via `unpdf` puis LLM) + rédaction du CV sur-mesure. Sans clé : mode démo. |
+| `OPENAI_BASE_URL`, `OPENAI_CHAT_MODEL` | non | Fournisseur compatible OpenAI (Groq, Gemini, OpenRouter…) et modèle (défaut `https://api.openai.com/v1` + `gpt-4o-mini`). |
 | `NEXT_PUBLIC_SITE_URL` | non | URL publique pour le sitemap, Open Graph, QR codes et liens de partage. |
 | `CHARGILY_SECRET_KEY` | non | Clé secrète Chargily pour les paiements réels (sans clé : paiement en mode démo). |
 | `TELEGRAM_BOT_TOKEN` | non | Token du bot Telegram (@BotFather). |
