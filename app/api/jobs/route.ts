@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
       level: searchParams.get("level") ?? undefined,
       contract: searchParams.get("contract") ?? undefined,
       skill: searchParams.get("skill") ?? undefined,
+      category: searchParams.get("category") ?? searchParams.get("domain") ?? undefined,
       limit: Number(searchParams.get("limit") ?? 60),
     });
 

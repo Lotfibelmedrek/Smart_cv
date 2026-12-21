@@ -18,6 +18,7 @@ import { PageTransition } from "@/components/layout/PageTransition";
 import { SkillBadge } from "@/components/ui/SkillBadge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getDomain, getDomainLabel } from "@/lib/domains";
 import { cn } from "@/lib/utils";
 
 type Job = {
@@ -34,12 +35,14 @@ type Job = {
   description: string;
   url: string | null;
   posted_at: string;
+  category: string;
 };
 
 type JobFilters = {
   wilayas: string[];
   levels: string[];
   contracts: string[];
+  categories?: string[];
 };
 
 type MatchInfo = {
@@ -141,7 +144,12 @@ function matchTone(score: number) {
 export default function JobsPage() {
   const { t, locale } = useI18n();
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [filters, setFilters] = useState<JobFilters>({ wilayas: [], levels: [], contracts: [] });
+  const [filters, setFilters] = useState<JobFilters>({
+    wilayas: [],
+    levels: [],
+    contracts: [],
+    categories: [],
+  });
   const [matches, setMatches] = useState<Record<number, MatchInfo>>({});
   const [candidate, setCandidate] = useState<CandidateProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -152,6 +160,7 @@ export default function JobsPage() {
   const [wilaya, setWilaya] = useState(ALL);
   const [level, setLevel] = useState(ALL);
   const [contract, setContract] = useState(ALL);
+  const [category, setCategory] = useState(ALL);
 
   useEffect(() => {
     let cancelled = false;
@@ -182,6 +191,7 @@ export default function JobsPage() {
             wilayas: [],
             levels: ["Junior", "Mid", "Senior"],
             contracts: [],
+            categories: [],
           }
         );
         setCandidate(profile);
@@ -245,12 +255,17 @@ export default function JobsPage() {
     };
   }, []);
 
-  const hasActiveFilters = query.trim() !== "" || wilaya !== ALL || level !== ALL || contract !== ALL;
+  const hasActiveFilters =
+    query.trim() !== "" || wilaya !== ALL || level !== ALL || contract !== ALL || category !== ALL;
 
   const visibleJobs = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
 
     const filtered = jobs.filter((job) => {
+      if (category !== ALL && job.category !== category) {
+        return false;
+      }
+
       if (wilaya !== ALL && job.wilaya !== wilaya) {
         return false;
       }
@@ -264,7 +279,16 @@ export default function JobsPage() {
       }
 
       if (normalizedQuery) {
-        const haystack = [job.title, job.company, job.wilaya, job.description, job.skills.join(" ")]
+        const haystack = [
+          job.title,
+          job.company,
+          job.wilaya,
+          job.description,
+          job.skills.join(" "),
+          getDomainLabel(job.category, "fr"),
+          getDomainLabel(job.category, "en"),
+          getDomainLabel(job.category, "ar"),
+        ]
           .join(" ")
           .toLowerCase();
 
@@ -286,7 +310,7 @@ export default function JobsPage() {
 
       return b.posted_at.localeCompare(a.posted_at);
     });
-  }, [jobs, query, wilaya, level, contract, matches]);
+  }, [jobs, query, wilaya, level, contract, category, matches]);
 
   const totalCompanies = useMemo(() => new Set(jobs.map((job) => job.company)).size, [jobs]);
 
@@ -304,6 +328,7 @@ export default function JobsPage() {
     setWilaya(ALL);
     setLevel(ALL);
     setContract(ALL);
+    setCategory(ALL);
   }
 
   return (
@@ -371,7 +396,7 @@ export default function JobsPage() {
       </section>
 
       <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
-        <CardContent className="grid gap-3 pt-6 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
+        <CardContent className="grid gap-3 pt-6 md:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]">
           <label className="relative">
             <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -381,6 +406,23 @@ export default function JobsPage() {
               className="h-10 w-full rounded-xl border border-border/70 bg-background ps-9 pe-3 text-sm outline-none focus:border-primary"
             />
           </label>
+
+          <select
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            className="h-10 rounded-xl border border-border/70 bg-background px-3 text-sm outline-none focus:border-primary"
+            aria-label={t("jobs.filterCategory")}
+          >
+            <option value={ALL}>{t("jobs.allCategories")}</option>
+            {(filters.categories ?? []).map((item) => {
+              const domain = getDomain(item);
+              return (
+                <option key={item} value={item}>
+                  {domain ? `${domain.emoji} ${domain[locale]}` : getDomainLabel(item, locale)}
+                </option>
+              );
+            })}
+          </select>
 
           <select
             value={wilaya}
@@ -512,6 +554,9 @@ export default function JobsPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary">
+                      {getDomain(job.category)?.emoji ?? "💼"} {getDomainLabel(job.category, locale)}
+                    </span>
                     <span className="rounded-full bg-muted px-2.5 py-1 font-medium">{job.level}</span>
                     <span className="rounded-full bg-muted px-2.5 py-1 font-medium">
                       {job.contract_type}

@@ -1,3 +1,5 @@
+import { detectDomain, type DomainId } from "@/lib/domains";
+
 export type InterviewQuestionKind = "intro" | "technical" | "behavioral";
 
 export interface InterviewQuestion {
@@ -25,19 +27,108 @@ export interface AnswerEvaluation {
 }
 
 const ROLE_SKILL_HINTS: Array<{ match: RegExp; skills: string[] }> = [
-  { match: /front|react|vue|angular|ui/i, skills: ["React", "TypeScript", "CSS", "accessibilité"] },
+  // Informatique & numérique
+  { match: /front|react|vue|angular|\bui\b/i, skills: ["React", "TypeScript", "CSS", "accessibilité"] },
   { match: /back|api|java|spring|node|php|laravel/i, skills: ["API REST", "base de données", "tests", "performance"] },
   { match: /full.?stack/i, skills: ["React", "API REST", "base de données", "Docker"] },
-  { match: /data ?analyst|business intelligence|bi\b|power bi/i, skills: ["SQL", "Power BI", "visualisation", "statistiques"] },
-  { match: /data ?scien|machine learning|ml\b|ia\b|intelligence artificielle/i, skills: ["Python", "scikit-learn", "évaluation de modèles", "données"] },
-  { match: /devops|cloud|sre|infra/i, skills: ["Docker", "CI/CD", "cloud", "monitoring"] },
+  { match: /data ?analyst|business intelligence|\bbi\b|power bi/i, skills: ["SQL", "Power BI", "visualisation", "statistiques"] },
+  { match: /data ?scien|science des donn[ée]es|machine learning|\bml\b|\bia\b|intelligence artificielle/i, skills: ["Python", "scikit-learn", "évaluation de modèles", "données"] },
+  { match: /devops|cloud|\bsre\b|infra/i, skills: ["Docker", "CI/CD", "cloud", "monitoring"] },
   { match: /mobile|flutter|android|ios/i, skills: ["Flutter", "API", "UI mobile", "publication"] },
-  { match: /cyber|s[ée]curit[ée]|pentest|soc/i, skills: ["réseaux", "OWASP", "SIEM", "cryptographie"] },
-  { match: /qa|test|qualit[ée]/i, skills: ["tests automatisés", "Playwright", "plan de test", "bugs"] },
-  { match: /design|ux|ui\b/i, skills: ["Figma", "wireframes", "design system", "tests utilisateurs"] },
-  { match: /erp|odoo|sap/i, skills: ["Odoo", "SAP", "processus métier", "intégration"] },
+  { match: /cyber|pentest|\bsoc\b|s[ée]curit[ée] (informatique|des syst[èe]mes|r[ée]seaux)/i, skills: ["réseaux", "OWASP", "SIEM", "cryptographie"] },
+  { match: /\bqa\b|testeur|test logiciel|tests? automatis|playwright|assurance qualit[ée] logicielle/i, skills: ["tests automatisés", "Playwright", "plan de test", "bugs"] },
+  { match: /\bux\b|\bui\b|webdesign|designer produit|product designer|design system|figma/i, skills: ["Figma", "wireframes", "design system", "tests utilisateurs"] },
+  { match: /\berp\b|\bodoo\b|\bsap\b/i, skills: ["Odoo", "SAP", "processus métier", "intégration"] },
   { match: /r[ée]seau|network|syst[èe]me/i, skills: ["TCP/IP", "routage", "pare-feu", "administration"] },
+
+  // Santé & médical
+  { match: /infirmi|m[ée]decin|medecin|sant[ée]|m[ée]dical|pharmac|sage-femme|ma[ïi]eutic|kin[ée]|kinesi|laborantin|dentiste|chirurg|aide-soignant|hospital|soignant|param[ée]dical|orthophon|orthopt|radiolog|anesth[ée]|r[ée]animation|urgentiste|p[ée]diatre|cardiolog|gyn[ée]co|nutritionn|di[ée]t[ée]tic|ergoth[ée]rap|opticien|ambulancier|secouriste|psychiatr/i, skills: ["soins aux patients", "protocoles de soins", "dossier patient informatisé", "hygiène hospitalière"] },
+
+  // Éducation & enseignement
+  { match: /enseign|professeur|\bprof\b|instituteur|institutrice|teacher|formateur|formatrice|trainer|p[ée]dagog|[ée]ducateur|[ée]ducatrice|directeur d'[ée]cole|conseiller p[ée]dagogique|documentaliste|biblioth[ée]c/i, skills: ["pédagogie", "préparation de cours", "évaluation des apprenants", "gestion de classe"] },
+
+  // Finance, comptabilité, banque, assurance
+  { match: /comptab|accounting|financ|banque|bank|bancaire|cr[ée]dit|credit|assur|insurance|audit|fiscal|tr[ée]sor|budget|contr[ôo]le.*gestion|controlling|paie|payroll|actuaire|recouvrement|guichet|bourse|trading|client[èe]le/i, skills: ["comptabilité", "analyse financière", "fiscalité", "Excel avancé"] },
+
+  // Droit & juridique
+  { match: /juriste|juridique|avocat|notaire|magistrat|juge|procureur|greffier|contentieux|conformit[ée]|legal|droit|huissier|clerc/i, skills: ["rédaction juridique", "droit des contrats", "veille juridique", "contentieux"] },
+
+  // Commerce, vente, marketing, communication
+  { match: /commercial|vente|vendeur|vendeuse|caissier|caissi[èe]re|marketing|community|communication|publicit|achat|acheteur|t[ée]l[ée]conseiller|call center|relation client|prospection|merchandis|retail|rayon/i, skills: ["négociation", "relation client", "prospection", "CRM"] },
+
+  // BTP, architecture, construction
+  { match: /architect|chantier|travaux|g[ée]nie civil|genie civil|\bbtp\b|topograph|g[ée]om[èe]tre|m[ée]treur|ma[çc]on|urbanis|construction|b[âa]timent|batiment|charpente|coffrage|ferraillage/i, skills: ["lecture de plans", "gestion de chantier", "normes de construction", "sécurité chantier"] },
+
+  // Énergie, pétrole, gaz, électricité
+  { match: /p[ée]trol|petrol|forage|drilling|g[ée]olog|geolog|sonatrach|sonelgaz|[ée]nergies? renouvelables?|p[ée]trole|\bgaz\b|gazier|[ée]lectrotech|photovolta|solaire|raffinage|pipeline/i, skills: ["HSE", "maintenance préventive", "exploitation pétrolière", "normes de sécurité"] },
+
+  // Télécoms & électronique
+  { match: /t[ée]l[ée]com|telecom|fibre|radio|\bgsm\b|\blte\b|5g|antenne|transmission|[ée]lectronique|electronique|embarqu[ée]|embarque|\biot\b/i, skills: ["fibre optique", "réseaux mobiles", "dépannage", "installation réseau"] },
+
+  // Agriculture & agroalimentaire
+  { match: /agri|agronom|[ée]levage|elevage|irrigation|r[ée]colte|recolte|agroalimentaire|phytosanit|viticult|avicult|apicult|forest|p[êe]che|aquacult|v[ée]t[ée]rinaire|veterinaire/i, skills: ["conduite de cultures", "irrigation", "HACCP", "sécurité alimentaire"] },
+
+  // Tourisme, hôtellerie, restauration
+  { match: /h[ôo]tel|hotel|r[ée]ceptionn|receptionn|cuisinier|cuisini[èe]re|chef de partie|serveur|serveuse|touris|guide|p[âa]tissier|boulanger|restaur|barman|h[ôo]tellerie|hotellerie|traiteur|animateur/i, skills: ["accueil client", "normes HACCP", "gestion des réservations", "service en salle"] },
+
+  // Logistique & transport
+  { match: /logistic|supply chain|transport|transit|douane|customs|magasinier|chauffeur|livraison|approvisionnement|d[ée]p[ôo]t|flotte|fleet|cariste|manutention|fret/i, skills: ["gestion des stocks", "supply chain", "optimisation des tournées", "réglementation douanière"] },
+
+  // Arts, design & médias
+  { match: /graphi|directeur artistique|monteur|photograph|journalis|r[ée]dacteur|redacteur|audiovisuel|motion|illustrat|artiste|styliste|cr[ée]ateur de contenu/i, skills: ["direction artistique", "création de contenu", "veille tendances", "gestion de projet"] },
+
+  // Sport, beauté & bien-être
+  { match: /sport|coach|fitness|pr[ée]parateur physique|entra[îi]neur|ma[îi]tre-nageur|coiffeur|coiffeuse|esth[ée]ticien|estheticien|masseur|masseuse|\bspa\b|bien-[êe]tre/i, skills: ["programmation d'entraînement", "prévention des blessures", "nutrition sportive", "motivation"] },
+
+  // Social, ONG, psychologie
+  { match: /social|humanitaire|\bong\b|\bngo\b|m[ée]diateur|mediateur|psycholog|psychoth[ée]rap|accompagnement/i, skills: ["écoute active", "accompagnement", "gestion de conflits", "rédaction de rapports"] },
+
+  // Sécurité & défense
+  { match: /agent.*s[ée]curit[ée]|s[ée]curit[ée] priv[ée]e|s[ée]curit[ée] publique|chef de poste|gardien|vigile|sapeur|pompier|policier|gendarme|militaire|s[ûu]ret[ée]|convoyeur|surveillance|protection civile/i, skills: ["gestion de crise", "prévention incendie", "premiers secours", "contrôle d'accès"] },
+
+  // Immobilier & foncier
+  { match: /immobil|syndic|foncier|promoteur|n[ée]gociateur immobilier|gestion locative/i, skills: ["négociation immobilière", "gestion locative", "droit immobilier", "prospection"] },
+
+  // Langues & traduction
+  { match: /traduct|interpr[èe]te|interprete|localis|relecteur|terminolog|linguist/i, skills: ["traduction", "relecture", "terminologie", "langues étrangères"] },
+
+  // Recherche & sciences
+  { match: /chercheur|recherche|scientif|laboratoire|chimiste|biolog|statisticien|data scientist|g[ée]n[ée]ticien|biotechnolog|physicien|math[ée]maticien|\br&d\b|recherche et d[ée]veloppement/i, skills: ["méthodologie scientifique", "expérimentation", "analyse de données", "rédaction scientifique"] },
+
+  // Ingénierie & industrie
+  { match: /m[ée]canique|mecanique|automatis|[ée]lectrotech|maintenance|qualit[ée]|quality|\bhse\b|\blean\b|production|industrial|industriel|dessinateur|m[ée]thodes|m[ée]trologie|instrumentation|robotique|soudure|chaudronner/i, skills: ["amélioration continue", "maintenance préventive", "contrôle qualité", "HSE"] },
+
+  // Artisanat & métiers manuels
+  { match: /menuis|plombier|[ée]lectricien|m[ée]canicien|mecanicien|soudeur|couturier|couturi[èe]re|frigoriste|artisan|garagiste|carreleur|peintre/i, skills: ["lecture de plans", "diagnostic", "sécurité", "finitions"] },
+
+  // Administration, RH, service public
+  { match: /administratif|secr[ée]taire|secretaire|ressources humaines|\brh\b|gestionnaire|accueil|march[ée]s publics|fonctionnaire|assistant|office manager|archiv|documental/i, skills: ["gestion documentaire", "rédaction administrative", "bureautique", "organisation"] },
 ];
+
+const DOMAIN_SKILL_HINTS: Record<DomainId, string[]> = {
+  informatique: ["algorithmique", "base de données", "Git", "résolution de problèmes"],
+  sante: ["soins aux patients", "protocoles de soins", "dossier patient informatisé", "hygiène hospitalière"],
+  education: ["pédagogie", "préparation de cours", "évaluation des apprenants", "gestion de classe"],
+  finance: ["comptabilité", "analyse financière", "fiscalité", "Excel avancé"],
+  droit: ["rédaction juridique", "droit des contrats", "veille juridique", "contentieux"],
+  commerce: ["négociation", "relation client", "prospection", "CRM"],
+  ingenierie: ["amélioration continue", "maintenance préventive", "contrôle qualité", "HSE"],
+  btp: ["lecture de plans", "gestion de chantier", "normes de construction", "sécurité chantier"],
+  logistique: ["gestion des stocks", "supply chain", "optimisation des tournées", "réglementation douanière"],
+  tourisme: ["accueil client", "normes HACCP", "gestion des réservations", "service en salle"],
+  agriculture: ["conduite de cultures", "irrigation", "HACCP", "sécurité alimentaire"],
+  administration: ["gestion documentaire", "rédaction administrative", "bureautique", "organisation"],
+  energie: ["HSE", "maintenance préventive", "exploitation pétrolière", "normes de sécurité"],
+  telecom: ["fibre optique", "réseaux mobiles", "dépannage", "installation réseau"],
+  arts: ["direction artistique", "création de contenu", "veille tendances", "gestion de projet"],
+  social: ["écoute active", "accompagnement", "gestion de conflits", "rédaction de rapports"],
+  securite: ["gestion de crise", "prévention incendie", "premiers secours", "contrôle d'accès"],
+  sport: ["programmation d'entraînement", "prévention des blessures", "nutrition sportive", "motivation"],
+  artisanat: ["lecture de plans", "diagnostic", "sécurité", "finitions"],
+  immobilier: ["négociation immobilière", "gestion locative", "droit immobilier", "prospection"],
+  traduction: ["traduction", "relecture", "terminologie", "langues étrangères"],
+  science: ["méthodologie scientifique", "expérimentation", "analyse de données", "rédaction scientifique"],
+};
 
 const GENERIC_SKILLS = ["communication", "résolution de problèmes", "travail en équipe", "rigueur"];
 
@@ -47,7 +138,16 @@ export function inferSkillsForRole(role: string, providedSkills: string[] = []) 
   }
 
   const hint = ROLE_SKILL_HINTS.find((entry) => entry.match.test(role));
-  return hint ? hint.skills : GENERIC_SKILLS;
+  if (hint) {
+    return hint.skills;
+  }
+
+  const domain = detectDomain(role);
+  if (domain) {
+    return DOMAIN_SKILL_HINTS[domain];
+  }
+
+  return GENERIC_SKILLS;
 }
 
 export function generateQuestions(input: {
@@ -55,7 +155,7 @@ export function generateQuestions(input: {
   company?: string | null;
   skills?: string[];
 }): InterviewQuestion[] {
-  const role = input.targetRole.trim() || "Développeur";
+  const role = input.targetRole.trim() || "Professionnel";
   const company = input.company?.trim();
   const skills = inferSkillsForRole(role, input.skills ?? []);
   const technicalSkills = skills.slice(0, 3);

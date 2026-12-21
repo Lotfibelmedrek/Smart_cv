@@ -49,12 +49,18 @@ CREATE TABLE IF NOT EXISTS smartcv_jobs (
   source TEXT NOT NULL DEFAULT 'seed',
   url TEXT,
   posted_at DATE NOT NULL DEFAULT CURRENT_DATE,
+  category TEXT NOT NULL DEFAULT 'informatique',
   embedding JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT smartcv_jobs_unique_offer UNIQUE (title, company, posted_at)
 );
 
+ALTER TABLE smartcv_jobs
+  ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'informatique';
+
 CREATE INDEX IF NOT EXISTS smartcv_jobs_posted_idx
   ON smartcv_jobs (posted_at DESC);
 CREATE INDEX IF NOT EXISTS smartcv_jobs_wilaya_idx
   ON smartcv_jobs (wilaya);
+CREATE INDEX IF NOT EXISTS smartcv_jobs_category_idx
+  ON smartcv_jobs (category);

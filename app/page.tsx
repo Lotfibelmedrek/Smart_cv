@@ -70,7 +70,7 @@ export default function HomePage() {
             transition={{ delay: 0.2, duration: 0.5 }}
             className="text-balance text-4xl font-bold leading-tight text-foreground sm:text-5xl"
           >
-            Find Your Dream Job in Algeria&apos;s Tech Ecosystem
+            Find Your Dream Job in Algeria — Every Sector
           </motion.h1>
 
           <motion.p
@@ -79,7 +79,8 @@ export default function HomePage() {
             transition={{ delay: 0.3, duration: 0.5 }}
             className="max-w-2xl text-lg text-muted-foreground"
           >
-            Upload your CV and get matched with the best opportunities in seconds.
+            Health, education, finance, law, engineering, construction, retail, IT and more: upload your CV and get
+            matched with the best opportunities in seconds.
           </motion.p>
 
           <motion.div

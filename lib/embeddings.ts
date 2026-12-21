@@ -6,18 +6,27 @@ const STOPWORDS = new Set([
   "ils", "elles", "je", "tu", "nous", "vous", "on", "the", "a", "an", "and", "or",
   "of", "to", "in", "for", "with", "on", "at", "is", "are", "as", "by", "be", "this",
   "that", "from", "your", "you", "our", "we", "it", "its", "not", "have", "has",
+  // Arabe (mots vides courants)
+  "في", "من", "على", "إلى", "الى", "عن", "مع", "هذا", "هذه", "ذلك", "التي", "الذي",
+  "الذين", "أن", "ان", "إن", "او", "أو", "و", "ثم", "كان", "كانت", "هو", "هي", "هم",
+  "تم", "لدى", "كل", "بعد", "قبل", "حتى", "لا", "ما", "لم", "لن", "قد", "كما", "بين",
+  "عند", "خلال", "حول", "دون", "غير", "نفس", "أي", "اي", "به", "بها", "له", "لها",
+  "والى", "ومن", "وفي", "على", "إذ", "إذا", "اذا",
 ]);
 
 export function normalizeText(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    // Diacritiques et tatweel arabes
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
     .toLowerCase();
 }
 
 export function tokenize(value: string) {
   return normalizeText(value)
-    .replace(/[^a-z0-9+#.]+/g, " ")
+    // \p{L} conserve les lettres arabes, cyrilliques, etc. (tous les domaines, FR/EN/AR)
+    .replace(/[^\p{L}\p{N}+#.]+/gu, " ")
     .split(" ")
     .map((token) => token.replace(/^\.+|\.+$/g, ""))
     .filter((token) => token.length >= 2 && !STOPWORDS.has(token));

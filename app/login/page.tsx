@@ -167,7 +167,7 @@ function LoginPageContent() {
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-slate-100">Oussama M.</p>
-                  <p className="text-xs text-slate-400">Fullstack Developer</p>
+                  <p className="text-xs text-slate-400">Tous secteurs</p>
                 </div>
               </div>
             </div>
@@ -268,7 +268,7 @@ function LoginPageContent() {
                               value={targetRole}
                               onChange={(event) => setTargetRole(event.target.value)}
                               className="h-11 w-full rounded-xl border border-slate-700 bg-slate-950/75 pl-10 pr-3 text-sm text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/30"
-                              placeholder="Backend Developer"
+                              placeholder="Ex : Infirmier, Comptable, Développeur…"
                             />
                           </span>
                         </label>

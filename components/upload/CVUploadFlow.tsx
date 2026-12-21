@@ -196,7 +196,7 @@ export function CVUploadFlow({
                 type="text"
                 value={targetRole}
                 onChange={(event) => setTargetRole(event.target.value)}
-                placeholder="Example: Backend Developer"
+                placeholder="Ex : Infirmier, Comptable, Conducteur de travaux…"
                 required
                 className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none ring-offset-background transition placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
               />

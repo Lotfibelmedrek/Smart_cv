@@ -59,7 +59,7 @@ export function buildTailoredCv(input: {
   }
 
   bullets.push(
-    "Résolution de problèmes techniques, amélioration continue et souci de la qualité."
+    "Résolution de problèmes concrets, amélioration continue et souci de la qualité."
   );
 
   if (candidate.education) {
@@ -75,7 +75,7 @@ export function buildTailoredCv(input: {
     }. ${seniority.charAt(0).toUpperCase() + seniority.slice(1)}, je souhaite mettre mes compétences au service de vos projets.`,
     `Mon parcours m'a permis de développer une expertise en ${keySkills
       .slice(0, 3)
-      .join(", ") || "développement logiciel"}. ${
+      .join(", ") || "les compétences clés du poste"}. ${
       candidate.summary || "Je suis reconnu(e) pour ma rigueur, mon autonomie et ma capacité d'apprentissage rapide."
     }`,
     `Je serais ravi(e) d'échanger avec vous pour détailler ma motivation et ma contribution possible. Je vous remercie de l'attention portée à ma candidature.`,

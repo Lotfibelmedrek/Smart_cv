@@ -21,11 +21,11 @@ export const metadata: Metadata = {
     template: "%s · Smart CV Matcher DZ",
   },
   description:
-    "Analyse IA de CV, matching sémantique avec les offres d'emploi tech en Algérie, CV sur-mesure, lettre de motivation et simulateur d'entretien pour étudiants et jeunes diplômés.",
+    "Analyse IA de CV, matching sémantique avec les offres d'emploi en Algérie tous secteurs (santé, finance, BTP, éducation, informatique, commerce…), CV sur-mesure, lettre de motivation et simulateur d'entretien pour étudiants et jeunes diplômés.",
   keywords: [
     "CV",
     "emploi Algérie",
-    "offres d'emploi tech",
+    "offres d'emploi Algérie",
     "ATS",
     "matching CV",
     "entretien",
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "fr_DZ",
     siteName: "Smart CV Matcher DZ",
-    title: "Smart CV Matcher DZ — CV, offres tech et entretiens en Algérie",
+    title: "Smart CV Matcher DZ — CV, offres d'emploi tous secteurs et entretiens en Algérie",
     description:
       "Analysez votre CV, trouvez les offres qui vous correspondent vraiment, générez un CV sur-mesure et préparez vos entretiens.",
   },
@@ -46,7 +46,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Smart CV Matcher DZ",
     description:
-      "Analyse IA de CV, matching sémantique avec les offres tech algériennes, CV sur-mesure et simulateur d'entretien.",
+      "Analyse IA de CV, matching sémantique avec les offres d'emploi algériennes tous secteurs, CV sur-mesure et simulateur d'entretien.",
   },
   robots: {
     index: true,

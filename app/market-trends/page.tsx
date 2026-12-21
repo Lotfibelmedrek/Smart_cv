@@ -22,6 +22,7 @@ import {
   type Locale,
   type TranslationKey,
 } from "@/lib/i18n";
+import { getDomain, getDomainLabel } from "@/lib/domains";
 import { getMarketStats } from "@/lib/jobs-store";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +42,8 @@ export default async function MarketTrendsPage() {
   const stats = await getMarketStats();
   const maxSkillCount = Math.max(1, ...stats.top_skills.map((item) => item.count));
   const maxWilayaCount = Math.max(1, ...stats.wilayas.map((item) => item.count));
+  const maxDomainCount = Math.max(1, ...stats.domains.map((item) => item.count));
+  const topDomain = stats.domains[0];
   const maxSalary = Math.max(1, ...stats.salary_by_level.map((item) => item.max));
   const topSkill = stats.top_skills[0];
   const topWilaya = stats.wilayas[0];
@@ -58,6 +61,13 @@ export default async function MarketTrendsPage() {
   });
 
   const insight = [
+    topDomain
+      ? locale === "ar"
+        ? `قطاع ${getDomainLabel(topDomain.category, locale)} يتصدر بـ ${topDomain.count} عرضًا (${topDomain.share}%).`
+        : locale === "en"
+          ? `${getDomainLabel(topDomain.category, locale)} leads with ${topDomain.count} offers (${topDomain.share}%).`
+          : `Le secteur ${getDomainLabel(topDomain.category, locale)} arrive en tête avec ${topDomain.count} offres (${topDomain.share} %).`
+      : "",
     topSkill
       ? locale === "ar"
         ? `${topSkill.skill} في المقدمة وتظهر في ${topSkill.share}% من العروض.`
@@ -115,7 +125,8 @@ export default async function MarketTrendsPage() {
               </p>
               <p className="mt-3 text-3xl font-bold">{stats.total_jobs}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {t("market.inWilayas", { count: stats.wilayas.length })}
+                {t("market.inWilayas", { count: stats.wilayas.length })} ·{" "}
+                {t("market.inDomains", { count: stats.domains.length })}
               </p>
             </CardContent>
           </Card>
@@ -247,6 +258,34 @@ export default async function MarketTrendsPage() {
           </div>
         </section>
 
+        <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-xl">{t("market.domains")}</CardTitle>
+            <CardDescription>{t("market.domainsDesc")}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 md:grid-cols-2">
+            {stats.domains.map((item) => (
+              <div key={item.category} className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="font-medium">
+                    {getDomain(item.category)?.emoji ?? "💼"} {getDomainLabel(item.category, locale)}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {item.count} {t("common.offers")} · {item.share} % ·{" "}
+                    {numberFormatter.format(item.avg_salary)} DZD
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-emerald-500"
+                    style={{ width: `${Math.max(6, (item.count / maxDomainCount) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
         <section className="grid gap-4 xl:grid-cols-3">
           <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm xl:col-span-2">
             <CardHeader>
@@ -349,7 +388,7 @@ export default async function MarketTrendsPage() {
                     <span className="text-muted-foreground"> · {job.company}</span>
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {job.wilaya} · {job.level}
+                    {job.wilaya} · {job.level} · {getDomainLabel(job.category, locale)}
                   </span>
                 </Link>
               ))}

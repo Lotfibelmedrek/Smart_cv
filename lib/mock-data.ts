@@ -20,78 +20,78 @@ export const cvProfile: CVProfile = {
   name: "Oussama Benali",
   level: "Junior",
   experience_years: 1,
-  education: "Master ESTIN 2025",
-  skills: ["Python", "React", "FastAPI", "Machine Learning", "Git", "SQL"],
+  education: "Licence 2025",
+  skills: ["Communication", "Gestion de projet", "Excel", "Anglais", "Service client"],
 };
 
 export const jobMatches: JobMatch[] = [
   {
     id: 1,
-    title: "Backend Developer",
-    company: "Yassir",
+    title: "Infirmier(ère) diplômé(e) d'État",
+    company: "CHU Mustapha Pacha",
     score: 87,
-    skills_match: ["Python", "FastAPI", "SQL"],
-    skills_missing: ["Docker", "Redis"],
-    comment: "Excellent profile, just add Docker to be perfect",
+    skills_match: ["Soins infirmiers", "Urgences", "Dossier patient informatisé"],
+    skills_missing: ["Hygiène hospitalière", "Prélèvements"],
+    comment: "Profil solide : renforcez les compétences d'hygiène hospitalière pour viser les services de pointe.",
   },
   {
     id: 2,
-    title: "ML Engineer",
-    company: "Ooredoo Algeria",
-    score: 74,
-    skills_match: ["Python", "Machine Learning"],
-    skills_missing: ["PyTorch", "Kubernetes", "MLflow"],
-    comment: "Strong ML base, needs production tools",
+    title: "Comptable",
+    company: "Cevital",
+    score: 76,
+    skills_match: ["Microsoft Excel", "Comptabilité générale"],
+    skills_missing: ["SCF", "Sage comptabilité", "Déclarations TVA"],
+    comment: "Bonne base bureautique, la maîtrise du référentiel SCF fera la différence.",
   },
   {
     id: 3,
-    title: "Frontend Developer",
-    company: "Djezzy",
-    score: 61,
-    skills_match: ["React", "Git"],
-    skills_missing: ["TypeScript", "Next.js", "Testing"],
-    comment: "Good React knowledge, TypeScript is essential",
+    title: "Développeur Backend Python",
+    company: "Yassir",
+    score: 64,
+    skills_match: ["SQL", "Git"],
+    skills_missing: ["Python", "FastAPI", "Docker"],
+    comment: "Des bases techniques transférables : un plan de montée en compétences est nécessaire.",
   },
   {
     id: 4,
-    title: "Data Analyst",
-    company: "Mobilis",
-    score: 55,
-    skills_match: ["Python", "SQL"],
-    skills_missing: ["Power BI", "Tableau", "Excel Advanced"],
-    comment: "Technical base is there, visualization tools needed",
+    title: "Chargé(e) de clientèle",
+    company: "Banque Nationale d'Algérie",
+    score: 58,
+    skills_match: ["Service client", "Communication"],
+    skills_missing: ["Produits bancaires", "KYC"],
+    comment: "Excellent sens du relationnel, à compléter par les connaissances produits bancaires.",
   },
   {
     id: 5,
-    title: "Fullstack Developer",
-    company: "Fatima Startup",
-    score: 42,
-    skills_match: ["React", "Python"],
-    skills_missing: ["Node.js", "MongoDB", "DevOps", "AWS"],
-    comment: "Potential is there but many gaps to fill",
+    title: "Conducteur(trice) de travaux",
+    company: "Cosider Construction",
+    score: 47,
+    skills_match: ["Gestion de projet"],
+    skills_missing: ["Conduite de travaux", "Lecture de plans", "Sécurité chantier"],
+    comment: "Profil junior sur ce poste : commencez par un poste d'assistant chantier.",
   },
 ];
 
 export const radarComparisonData = [
-  { skill: "Python", candidate: 86, ideal: 92 },
-  { skill: "Backend APIs", candidate: 82, ideal: 90 },
-  { skill: "Cloud", candidate: 48, ideal: 80 },
-  { skill: "DevOps", candidate: 45, ideal: 78 },
-  { skill: "Databases", candidate: 74, ideal: 84 },
-  { skill: "System Design", candidate: 56, ideal: 81 },
+  { skill: "Communication", candidate: 86, ideal: 92 },
+  { skill: "Travail en équipe", candidate: 82, ideal: 90 },
+  { skill: "Outils métier", candidate: 48, ideal: 80 },
+  { skill: "Langues", candidate: 65, ideal: 78 },
+  { skill: "Gestion de projet", candidate: 74, ideal: 84 },
+  { skill: "Adaptabilité", candidate: 68, ideal: 81 },
 ];
 
 export const skillsRoadmap = [
-  { skill: "Docker", learningTime: "2 weeks" },
-  { skill: "Redis", learningTime: "1 week" },
-  { skill: "Kubernetes", learningTime: "4 weeks" },
-  { skill: "MLflow", learningTime: "1 week" },
-  { skill: "TypeScript", learningTime: "3 weeks" },
+  { skill: "Excel avancé", learningTime: "2 weeks" },
+  { skill: "Anglais professionnel", learningTime: "4 weeks" },
+  { skill: "Normes HSE", learningTime: "2 weeks" },
+  { skill: "Gestion de projet", learningTime: "3 weeks" },
+  { skill: "Dossier patient informatisé", learningTime: "1 week" },
 ];
 
 export const landingStats = [
-  { label: "Jobs Analyzed", value: 500, suffix: "+" },
-  { label: "Students Matched", value: 200, suffix: "+" },
+  { label: "Jobs Analyzed", value: 192, suffix: "" },
+  { label: "Sectors Covered", value: 22, suffix: "" },
   { label: "Accuracy", value: 95, suffix: "%" },
 ];
 
@@ -106,56 +106,63 @@ export const landingSteps = [
   },
   {
     title: "Get Matches",
-    description: "Receive ranked job opportunities from Algeria's top tech employers.",
+    description: "Receive ranked opportunities across every sector of Algeria's job market.",
   },
 ];
 
 export const landingTestimonials = [
   {
     name: "Rania M.",
-    school: "ESTIN",
-    role: "Data Science Student",
+    school: "CHU Alger",
+    role: "Nurse",
     quote:
-      "I found my internship in less than two weeks after following the roadmap recommendations.",
+      "I found my first hospital position in less than two weeks after following the roadmap recommendations.",
   },
   {
     name: "Yacine B.",
-    school: "ESTIN",
-    role: "Software Engineering Student",
+    school: "ESC Alger",
+    role: "Accounting Graduate",
     quote:
-      "The score breakdown helped me focus on Docker and land backend interviews quickly.",
+      "The score breakdown helped me focus on SCF and accounting software, and I landed interviews quickly.",
   },
   {
     name: "Meriem K.",
     school: "ESTIN",
-    role: "AI Student",
+    role: "Data Science Student",
     quote:
-      "The matching quality is surprisingly accurate and aligned with the Algerian market.",
+      "The matching quality is surprisingly accurate and aligned with the Algerian market, whatever the sector.",
   },
 ];
 
-export const algerianCompanies = ["Yassir", "Djezzy", "Ooredoo", "Condor", "Mobilis", "Sonatrach"];
+export const algerianCompanies = [
+  "Sonatrach",
+  "Cevital",
+  "CHU Mustapha Pacha",
+  "Cosider",
+  "Yassir",
+  "Banque Nationale d'Algérie",
+];
 
 export const dashboardCards = [
   { title: "Total CVs Processed", value: "1,248", hint: "+18% vs last month" },
-  { title: "Average Match Score", value: "68%", hint: "Across 450 active jobs" },
-  { title: "Top Skill in Demand", value: "Python", hint: "Appears in 72% of listings" },
+  { title: "Average Match Score", value: "68%", hint: "Across 192 active jobs" },
+  { title: "Top Skill in Demand", value: "Communication", hint: "Required across many sectors" },
 ];
 
 export const recentSubmissions = [
-  { name: "Karim Boualem", level: "Junior", topMatch: "Backend Developer", score: "87%", date: "Apr 16, 2026" },
-  { name: "Sarah Ait", level: "Mid", topMatch: "ML Engineer", score: "79%", date: "Apr 16, 2026" },
-  { name: "Amine Benseghir", level: "Senior", topMatch: "Cloud Architect", score: "83%", date: "Apr 15, 2026" },
-  { name: "Nour H.", level: "Junior", topMatch: "Data Analyst", score: "65%", date: "Apr 15, 2026" },
-  { name: "Lina Boudiaf", level: "Mid", topMatch: "Frontend Developer", score: "71%", date: "Apr 14, 2026" },
+  { name: "Karim Boualem", level: "Junior", topMatch: "Infirmier d'État", score: "87%", date: "Apr 16, 2026" },
+  { name: "Sarah Ait", level: "Mid", topMatch: "Comptable", score: "79%", date: "Apr 16, 2026" },
+  { name: "Amine Benseghir", level: "Senior", topMatch: "Conducteur de travaux", score: "83%", date: "Apr 15, 2026" },
+  { name: "Nour H.", level: "Junior", topMatch: "Développeur Backend", score: "65%", date: "Apr 15, 2026" },
+  { name: "Lina Boudiaf", level: "Mid", topMatch: "Enseignante de français", score: "71%", date: "Apr 14, 2026" },
 ];
 
 export const commonMissingSkills = [
-  { skill: "Docker", value: 48 },
-  { skill: "TypeScript", value: 43 },
-  { skill: "Kubernetes", value: 39 },
-  { skill: "System Design", value: 32 },
-  { skill: "CI/CD", value: 27 },
+  { skill: "Excel avancé", value: 48 },
+  { skill: "Anglais professionnel", value: 43 },
+  { skill: "HSE", value: 39 },
+  { skill: "Gestion de projet", value: 32 },
+  { skill: "Dossier patient informatisé", value: 27 },
 ];
 
 export const cvsPerDay = [

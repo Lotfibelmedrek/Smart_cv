@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
         coverLetter?: string;
       }>(
         [
-          "Tu es un expert en recrutement tech en Algérie.",
+          "Tu es un expert en recrutement en Algérie, tous secteurs d'activité confondus (santé, finance, BTP, éducation, informatique, industrie, commerce…).",
           "Réécris le CV du candidat pour maximiser ses chances sur l'offre ciblée, en français.",
           "Réponds uniquement en JSON avec les clés: summary (string, 3 phrases max),",
           "bullets (tableau de 4 à 6 puces avec résultats mesurables), coverLetter (string, lettre courte).",

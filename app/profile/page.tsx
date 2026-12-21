@@ -281,7 +281,7 @@ export default function ProfilePage() {
 
   const currentObjective = user?.targetRole
     ? `${user.targetRole} at ${user.dreamCompany ?? "an Algerian startup"}`
-    : "Secure your first strong tech opportunity";
+    : "Secure your first strong opportunity";
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -404,7 +404,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <h1 className="text-3xl font-bold">{user.fullName}</h1>
-              <p className="text-sm text-slate-300">{user.targetRole ?? "Junior Developer"} · Algeria</p>
+              <p className="text-sm text-slate-300">{user.targetRole ?? "Jeune diplômé"} · Algeria</p>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-300">
                   {user.dreamCompany ?? "Open to opportunities"}
@@ -475,7 +475,7 @@ export default function ProfilePage() {
               <TrendingUp className="size-5 text-indigo-300" /> Skill Forge
             </CardTitle>
             <CardDescription className="text-slate-400">
-              Snapshot of your strongest and weakest technical areas.
+              Snapshot of your strongest and weakest skill areas.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

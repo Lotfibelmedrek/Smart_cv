@@ -144,7 +144,7 @@ export default function BotPage() {
     }
   }
 
-  const examples = ["/start", "/jobs react", "/match react, node, sql", "/market", "/lang ar"];
+  const examples = ["/start", "/jobs infirmier Alger", "/match comptable, fiscalité", "/jobs react", "/market", "/lang ar"];
 
   return (
     <PageTransition className="space-y-8">

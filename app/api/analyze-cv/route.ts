@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { DEFAULT_DOMAIN, detectDomain, getDomainLabel } from "@/lib/domains";
+import { getSeedJobs, matchJobsForCandidate } from "@/lib/jobs-store";
 import { checkRateLimit, getClientIp, rateLimitHeaders } from "@/lib/rate-limit";
 import type { CVResult } from "@/lib/types";
 
@@ -10,101 +12,117 @@ const DEFAULT_N8N_TIMEOUT_MS = 280000;
 const MIN_N8N_TIMEOUT_MS = 10000;
 const MAX_N8N_TIMEOUT_MS = 600000;
 
-const MOCK_RESULT: CVResult = {
-  success: true,
-  analyzed_at: new Date().toISOString(),
-  candidate: {
-    name: "Demo Student",
-    level: "Junior",
-    skills: ["Python", "React", "FastAPI", "SQL", "Git", "Machine Learning"],
-    score: 64,
-    education: "Master ESTIN 2025",
-    experience_years: 1,
-    summary:
-      "Motivated computer science student with hands-on experience in AI and web development.",
-    email: "demo@estin.dz",
-    phone: null,
-    linkedin: null,
-    github: null,
-  },
-  matches: [
+/**
+ * Génère un résultat de démonstration réaliste et adapté au secteur du poste
+ * visé (santé, finance, BTP, éducation, informatique…) à partir du catalogue
+ * d'offres : compétences clés du domaine, offres correspondantes et feuille de
+ * route de montée en compétences.
+ */
+async function buildDemoResult(fallback: {
+  fullName: string;
+  dreamCompany: string;
+  targetRole: string;
+}): Promise<CVResult> {
+  const domain =
+    detectDomain(`${fallback.targetRole} ${fallback.dreamCompany}`) ??
+    detectDomain(fallback.targetRole) ??
+    DEFAULT_DOMAIN;
+  const domainLabel = getDomainLabel(domain, "fr");
+
+  const seedJobs = getSeedJobs();
+  const domainJobs = seedJobs.filter((job) => job.category === domain);
+  const pool = domainJobs.length > 0 ? domainJobs : seedJobs;
+
+  const skillTally = new Map<string, number>();
+  for (const job of pool) {
+    for (const skill of job.skills) {
+      const key = skill.trim();
+      if (key) {
+        skillTally.set(key, (skillTally.get(key) ?? 0) + 1);
+      }
+    }
+  }
+  const rankedSkills = Array.from(skillTally.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([skill]) => skill);
+  const candidateSkills = rankedSkills.slice(0, 4);
+  const level = "Junior" as const;
+
+  const rawMatches = await matchJobsForCandidate(
     {
-      id: 1,
-      title: "Backend Developer",
-      company: "Yassir",
-      score: 87,
-      skills_match: ["Python", "FastAPI", "SQL"],
-      skills_missing: ["Docker", "Redis"],
-      comment: "Excellent profile, just add Docker to be perfect",
+      targetRole: fallback.targetRole,
+      level,
+      skills: candidateSkills,
+      summary: `Profil ${fallback.targetRole} orienté ${domainLabel}.`,
     },
-    {
-      id: 2,
-      title: "ML Engineer",
-      company: "Ooredoo",
-      score: 74,
-      skills_match: ["Python", "Machine Learning"],
-      skills_missing: ["PyTorch", "MLflow"],
-      comment: "Strong ML base, needs production tools",
+    8
+  );
+  const preferred = rawMatches.filter((match) => match.category === domain);
+  const selected = (preferred.length > 0 ? preferred : rawMatches).slice(0, 5);
+
+  const matches: CVResult["matches"] = selected.map((match) => ({
+    id: match.id,
+    title: match.title,
+    company: match.company,
+    score: match.match_score,
+    skills_match: match.skills_match,
+    skills_missing: match.skills_missing,
+    comment: match.comment,
+  }));
+
+  // Feuille de route : compétences manquantes les plus demandées dans le secteur.
+  const missingTally = new Map<string, number>();
+  for (const match of selected) {
+    for (const skill of match.skills_missing) {
+      missingTally.set(skill, (missingTally.get(skill) ?? 0) + 1);
+    }
+  }
+  const roadmapSkills = Array.from(missingTally.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([skill]) => skill);
+
+  const roadmap: CVResult["roadmap"] = roadmapSkills.map((skill, index) => ({
+    skill,
+    priority: index === 0 ? "High" : index === 1 ? "Medium" : "Low",
+    companies: Math.max(1, skillTally.get(skill) ?? 1),
+    time: index === 0 ? "2 semaines" : index === 1 ? "3 semaines" : "1 mois",
+    resource: `https://www.youtube.com/results?search_query=${encodeURIComponent(
+      `formation ${skill} ${domainLabel}`
+    )}`,
+  }));
+
+  const topMatch = selected[0];
+  const summary = [
+    `Profil ${fallback.targetRole} dans le secteur ${domainLabel}`,
+    candidateSkills.length > 0 ? `avec des bases en ${candidateSkills.slice(0, 3).join(", ")}.` : ".",
+    topMatch
+      ? `Meilleure correspondance : ${topMatch.title} chez ${topMatch.company}.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return {
+    success: true,
+    analyzed_at: new Date().toISOString(),
+    candidate: {
+      name: fallback.fullName,
+      level,
+      skills: candidateSkills,
+      score: topMatch ? Math.min(82, Math.max(55, topMatch.match_score - 12)) : 64,
+      education: "Diplôme / formation à préciser",
+      experience_years: 1,
+      summary,
+      email: null,
+      phone: null,
+      linkedin: null,
+      github: null,
     },
-    {
-      id: 3,
-      title: "Frontend Developer",
-      company: "Djezzy",
-      score: 61,
-      skills_match: ["React", "Git"],
-      skills_missing: ["TypeScript", "Next.js", "Testing"],
-      comment: "Good React knowledge, TypeScript is essential",
-    },
-    {
-      id: 4,
-      title: "Data Analyst",
-      company: "Mobilis",
-      score: 55,
-      skills_match: ["Python", "SQL"],
-      skills_missing: ["Power BI", "Tableau"],
-      comment: "Technical base is there, visualization tools needed",
-    },
-    {
-      id: 5,
-      title: "Fullstack Developer",
-      company: "Fatima Startup",
-      score: 42,
-      skills_match: ["React", "Python"],
-      skills_missing: ["Node.js", "MongoDB", "DevOps"],
-      comment: "Potential is there but many gaps to fill",
-    },
-  ],
-  roadmap: [
-    {
-      skill: "Docker",
-      priority: "High",
-      companies: 8,
-      time: "2 weeks",
-      resource: "https://youtube.com/docker",
-    },
-    {
-      skill: "TypeScript",
-      priority: "High",
-      companies: 6,
-      time: "2 weeks",
-      resource: "https://youtube.com/typescript",
-    },
-    {
-      skill: "Node.js",
-      priority: "Medium",
-      companies: 4,
-      time: "3 weeks",
-      resource: "https://youtube.com/nodejs",
-    },
-    {
-      skill: "AWS Basics",
-      priority: "Low",
-      companies: 3,
-      time: "4 weeks",
-      resource: "https://youtube.com/aws",
-    },
-  ],
-};
+    matches,
+    roadmap,
+  };
+}
 
 function isWebhookNotRegistered(status: number, body: string) {
   return status === 404 && /requested webhook|not registered/i.test(body);
@@ -619,11 +637,9 @@ export async function POST(request: NextRequest) {
     const webhookUrl = process.env.N8N_WEBHOOK_URL;
 
     if (!webhookUrl || webhookUrl === "mock") {
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-      return NextResponse.json({
-        ...MOCK_RESULT,
-        analyzed_at: new Date().toISOString(),
-      });
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const demo = await buildDemoResult({ fullName, dreamCompany, targetRole });
+      return NextResponse.json(demo);
     }
 
     const n8nForm = new FormData();

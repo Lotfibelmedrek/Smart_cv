@@ -3,6 +3,13 @@ import "server-only";
 import seedJobsData from "@/db/seed-jobs.json";
 
 import { dbQuery, isDatabaseEnabled } from "@/lib/db";
+import {
+  DEFAULT_DOMAIN,
+  DOMAINS,
+  detectDomain,
+  getDomainLabel,
+  isDomainId,
+} from "@/lib/domains";
 import { cosineSimilarity, isEmbeddingApiEnabled, localEmbedding, normalizeText } from "@/lib/embeddings";
 import {
   clamp01,
@@ -27,6 +34,7 @@ export interface JobRecord {
   source: string;
   url: string | null;
   posted_at: string;
+  category: string;
 }
 
 export interface JobWithEmbedding extends JobRecord {
@@ -56,6 +64,7 @@ export interface JobFilters {
   level?: string;
   contract?: string;
   skill?: string;
+  category?: string;
   limit?: number;
 }
 
@@ -75,6 +84,13 @@ export interface MarketStats {
   top_skills: Array<{ skill: string; count: number; share: number }>;
   top_companies: Array<{ company: string; count: number }>;
   salary_by_level: Array<{ level: string; min: number; max: number; median: number }>;
+  domains: Array<{
+    category: string;
+    label: string;
+    count: number;
+    share: number;
+    avg_salary: number;
+  }>;
   recent_jobs: JobRecord[];
   updated_at: string;
 }
@@ -100,6 +116,7 @@ type SeedJob = {
   source?: unknown;
   url?: unknown;
   posted_at?: unknown;
+  category?: unknown;
 };
 
 type JobRow = {
@@ -117,6 +134,7 @@ type JobRow = {
   source: string;
   url: string | null;
   posted_at: Date | string;
+  category?: string | null;
   embedding: unknown;
 };
 
@@ -183,12 +201,57 @@ function toIsoDate(value: unknown) {
   return new Date().toISOString().slice(0, 10);
 }
 
+function normalizeCategory(value: unknown, fallbackText = "") {
+  const raw = cleanString(value).toLowerCase();
+  if (isDomainId(raw)) {
+    return raw;
+  }
+  if (raw) {
+    const normalized = normalizeText(raw);
+    const byLabel = DOMAINS.find(
+      (domain) =>
+        normalizeText(domain.fr) === normalized ||
+        normalizeText(domain.en) === normalized ||
+        domain.ar === raw
+    );
+    if (byLabel) {
+      return byLabel.id;
+    }
+  }
+  if (fallbackText) {
+    const detected = detectDomain(fallbackText);
+    if (detected) {
+      return detected;
+    }
+  }
+  return DEFAULT_DOMAIN;
+}
+
+function resolveCategoryFilter(value: string | undefined) {
+  const raw = cleanString(value);
+  if (!raw) {
+    return null;
+  }
+  const normalized = normalizeText(raw);
+  if (isDomainId(normalized)) {
+    return normalized;
+  }
+  const byLabel = DOMAINS.find(
+    (domain) =>
+      normalizeText(domain.fr) === normalized ||
+      normalizeText(domain.en) === normalized ||
+      domain.ar === raw
+  );
+  return byLabel ? byLabel.id : null;
+}
+
 function jobToText(job: JobRecord) {
   return [
     job.title,
     job.company,
     job.wilaya,
     `${job.level} ${job.contract_type}`,
+    getDomainLabel(job.category, "fr"),
     job.description,
     `Compétences: ${job.skills.join(", ")}`,
   ]
@@ -215,6 +278,10 @@ function buildSeedJobs(): JobWithEmbedding[] {
       source: cleanString(entry.source, "seed"),
       url: cleanString(entry.url) || null,
       posted_at: toIsoDate(entry.posted_at),
+      category: normalizeCategory(
+        entry.category,
+        [cleanString(entry.title), cleanString(entry.description), cleanSkills(entry.skills).join(" ")].join(" ")
+      ),
     };
 
     return { ...job, embedding: localEmbedding(jobToText(job)) };
@@ -248,6 +315,10 @@ function mapRow(row: JobRow): JobWithEmbedding | null {
       row.posted_at instanceof Date
         ? row.posted_at.toISOString().slice(0, 10)
         : toIsoDate(row.posted_at),
+    category: normalizeCategory(
+      row.category,
+      [row.title, row.description, Array.isArray(row.skills) ? row.skills.join(" ") : ""].join(" ")
+    ),
   };
 
   if (!Number.isFinite(job.id)) {
@@ -271,20 +342,23 @@ async function ensureJobsSeeded() {
 
   if (!global.__smartCvJobsSeedPromise) {
     global.__smartCvJobsSeedPromise = (async () => {
-      const countResult = await dbQuery<{ count: number }>(
-        "SELECT COUNT(*)::int AS count FROM smartcv_jobs"
-      );
-
-      if (Number(countResult.rows[0]?.count ?? 0) > 0) {
-        return;
-      }
-
       const jobs = getSeedJobs();
       if (jobs.length === 0) {
         return;
       }
 
-      const columns = 14;
+      const countResult = await dbQuery<{ count: number }>(
+        "SELECT COUNT(*)::int AS count FROM smartcv_jobs"
+      );
+
+      // On insère les offres manquantes même si la table contient déjà des
+      // lignes : les nouveaux secteurs ajoutés au seed sont ainsi publiés
+      // automatiquement en production, sans script manuel.
+      if (Number(countResult.rows[0]?.count ?? 0) >= jobs.length) {
+        return;
+      }
+
+      const columns = 15;
       const values: unknown[] = [];
       const placeholders = jobs.map((job, index) => {
         const base = index * columns;
@@ -302,15 +376,16 @@ async function ensureJobsSeeded() {
           job.source,
           job.url,
           job.posted_at,
+          job.category,
           JSON.stringify(job.embedding)
         );
 
-        return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}::jsonb, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13}::date, $${base + 14}::jsonb)`;
+        return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}::jsonb, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13}::date, $${base + 14}, $${base + 15}::jsonb)`;
       });
 
       await dbQuery(
         `INSERT INTO smartcv_jobs
-           (title, company, wilaya, contract_type, level, salary_min, salary_max, currency, skills, description, source, url, posted_at, embedding)
+           (title, company, wilaya, contract_type, level, salary_min, salary_max, currency, skills, description, source, url, posted_at, category, embedding)
          VALUES ${placeholders.join(", ")}
          ON CONFLICT (title, company, posted_at) DO NOTHING`,
         values
@@ -334,7 +409,7 @@ export async function listJobsWithEmbeddings(): Promise<JobWithEmbedding[]> {
 
     const { rows } = await dbQuery<JobRow>(
       `SELECT id, title, company, wilaya, contract_type, level, salary_min, salary_max,
-              currency, skills, description, source, url, posted_at, embedding
+              currency, skills, description, source, url, posted_at, category, embedding
          FROM smartcv_jobs
         ORDER BY posted_at DESC, id DESC`
     );
@@ -368,8 +443,13 @@ export async function searchJobs(filters: JobFilters = {}): Promise<JobRecord[]>
     : 60;
   const query = normalizeText(filters.q ?? "").trim();
   const skillFilter = normalizeText(filters.skill ?? "").trim();
+  const categoryFilter = resolveCategoryFilter(filters.category);
 
   const filtered = jobs.filter((job) => {
+    if (categoryFilter && job.category !== categoryFilter) {
+      return false;
+    }
+
     if (filters.wilaya && !matchesFilter(job.wilaya, filters.wilaya)) {
       return false;
     }
@@ -388,7 +468,16 @@ export async function searchJobs(filters: JobFilters = {}): Promise<JobRecord[]>
 
     if (query) {
       const haystack = normalizeText(
-        [job.title, job.company, job.wilaya, job.description, job.skills.join(" ")].join(" ")
+        [
+          job.title,
+          job.company,
+          job.wilaya,
+          getDomainLabel(job.category, "fr"),
+          getDomainLabel(job.category, "en"),
+          getDomainLabel(job.category, "ar"),
+          job.description,
+          job.skills.join(" "),
+        ].join(" ")
       );
 
       if (!haystack.includes(query)) {
@@ -413,11 +502,17 @@ export async function getJobFilterOptions() {
   const unique = (values: string[]) =>
     Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, "fr"));
 
+  const presentCategories = new Set(jobs.map((job) => job.category));
+  const categories = DOMAINS.filter((domain) => presentCategories.has(domain.id)).map(
+    (domain) => domain.id
+  );
+
   return {
     wilayas: unique(jobs.map((job) => job.wilaya)),
     levels: ["Junior", "Mid", "Senior"],
     contracts: unique(jobs.map((job) => job.contract_type)),
     skills: unique(jobs.flatMap((job) => job.skills)).slice(0, 40),
+    categories,
   };
 }
 
@@ -449,7 +544,10 @@ export async function matchJobsForCandidate(
     .filter((part) => part && part.trim().length > 0)
     .join(" | ");
 
-  const profileEmbedding = localEmbedding(profileText);
+  const candidateDomain = detectDomain(profileText);
+  const profileEmbedding = localEmbedding(
+    candidateDomain ? `${profileText} | ${getDomainLabel(candidateDomain, "fr")}` : profileText
+  );
   // Local hashed embeddings produce lower cosine values than neural embeddings,
   // so we rescale them to keep the score readable.
   const calibration = isEmbeddingApiEnabled() ? 1 : 1.9;
@@ -464,6 +562,12 @@ export async function matchJobsForCandidate(
       score += 4;
     } else if (gap > 0) {
       score -= gap * 7;
+    }
+
+    // Bonus de proximité sectorielle : un profil de santé est priorisé sur
+    // les offres de santé, un profil BTP sur les offres BTP, etc.
+    if (candidateDomain && job.category === candidateDomain) {
+      score += 3;
     }
 
     const matchScore = Math.max(0, Math.min(100, Math.round(score)));
@@ -540,6 +644,32 @@ export async function getMarketStats(): Promise<MarketStats> {
 
   const salaries = jobs.flatMap((job) => [job.salary_min, job.salary_max]).filter((value) => value > 0);
 
+  const domainGroups = new Map<string, JobRecord[]>();
+  for (const job of jobs) {
+    const group = domainGroups.get(job.category) ?? [];
+    group.push(job);
+    domainGroups.set(job.category, group);
+  }
+
+  const domains = Array.from(domainGroups.entries())
+    .map(([category, group]) => {
+      const values = group
+        .flatMap((job) => [job.salary_min, job.salary_max])
+        .filter((value) => value > 0);
+
+      return {
+        category,
+        label: getDomainLabel(category, "fr"),
+        count: group.length,
+        share: totalJobs > 0 ? Math.round((group.length / totalJobs) * 100) : 0,
+        avg_salary:
+          values.length > 0
+            ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)
+            : 0,
+      };
+    })
+    .sort((a, b) => b.count - a.count);
+
   const salaryByLevel = ["Junior", "Mid", "Senior"].map((level) => {
     const levelJobs = jobs.filter((job) => job.level === level);
     const values = levelJobs
@@ -594,6 +724,7 @@ export async function getMarketStats(): Promise<MarketStats> {
       .sort((a, b) => b.count - a.count)
       .slice(0, 8),
     salary_by_level: salaryByLevel,
+    domains,
     recent_jobs: [...jobs]
       .sort((a, b) => b.posted_at.localeCompare(a.posted_at))
       .slice(0, 6)

@@ -54,6 +54,13 @@ describe("embeddings", () => {
 
     expect(cosineSimilarity(job, related)).toBeGreaterThan(cosineSimilarity(job, unrelated));
   });
+
+  it("keeps non-Latin scripts (Arabic) in tokens", () => {
+    const tokens = tokenize("ممرض في مستشفى الجزائر");
+    expect(tokens).toContain("ممرض");
+    expect(tokens).toContain("مستشفى");
+    expect(tokens).not.toContain("في");
+  });
 });
 
 describe("matching", () => {
@@ -66,6 +73,20 @@ describe("matching", () => {
 
   it("handles jobs without skills", () => {
     expect(computeSkillOverlap(["Python"], []).coverage).toBe(0);
+  });
+
+  it("matches equivalent skills across sectors (aliases, accents, word order)", () => {
+    const health = computeSkillOverlap(
+      ["Soins infirmier", "Dossier patient", "premiers secours"],
+      ["Soins infirmiers", "Dossier patient informatisé", "Premiers secours", "Hygiène hospitalière"]
+    );
+    expect(health.matched).toEqual(["Soins infirmiers", "Dossier patient informatisé", "Premiers secours"]);
+
+    const finance = computeSkillOverlap(
+      ["Comptabilite generale", "English", "Gestion des stocks"],
+      ["Comptabilité générale", "Anglais", "Gestion des stocks"]
+    );
+    expect(finance.matched).toHaveLength(3);
   });
 
   it("blends semantic similarity and skill coverage into a bounded score", () => {
@@ -99,6 +120,15 @@ describe("interview", () => {
     expect(inferSkillsForRole("Développeur Frontend React")).toContain("React");
     expect(inferSkillsForRole("Data Analyst")).toContain("Power BI");
     expect(inferSkillsForRole("Métier inconnu")).toContain("communication");
+  });
+
+  it("infers sector-specific skills for non-IT roles", () => {
+    expect(inferSkillsForRole("Infirmier(ère) diplômé(e) d'État")).toContain("soins aux patients");
+    expect(inferSkillsForRole("Comptable")).toContain("comptabilité");
+    expect(inferSkillsForRole("Conducteur(trice) de travaux")).toContain("lecture de plans");
+    expect(inferSkillsForRole("Enseignant(e) de français")).toContain("pédagogie");
+    expect(inferSkillsForRole("Agent(e) de sécurité")).toContain("contrôle d'accès");
+    expect(inferSkillsForRole("Ingénieur qualité")).not.toContain("Playwright");
   });
 
   it("generates a personalized question set", () => {
@@ -186,5 +216,33 @@ describe("cv tailor", () => {
     expect(tailored.atsScoreAfter).toBeGreaterThan(tailored.atsScoreBefore);
     expect(tailored.atsScoreAfter).toBeLessThanOrEqual(100);
     expect(tailored.tips.join(" ")).toContain("Docker");
+  });
+
+  it("stays sector-neutral for a non-IT role", () => {
+    const nurse: Candidate = {
+      name: "Nadia Test",
+      level: "Junior",
+      skills: ["Soins infirmiers", "Urgences", "Dossier patient informatisé"],
+      score: 70,
+      education: "Licence en sciences infirmières",
+      experience_years: 1,
+      summary: "Infirmière diplômée d'État.",
+      email: "nadia@example.dz",
+      phone: null,
+    };
+
+    const tailored = buildTailoredCv({
+      candidate: nurse,
+      targetRole: "Infirmier(ère) diplômé(e) d'État",
+      company: "CHU Mustapha Pacha",
+      jobSkills: ["Soins infirmiers", "Urgences", "Hygiène hospitalière"],
+      matchedSkills: ["Soins infirmiers", "Urgences"],
+      missingSkills: ["Hygiène hospitalière"],
+      skillCoverage: 0.66,
+    });
+
+    expect(tailored.headline).toContain("CHU Mustapha Pacha");
+    expect(tailored.coverLetter).not.toContain("développement logiciel");
+    expect(tailored.bullets.join(" ")).not.toContain("problèmes techniques");
   });
 });

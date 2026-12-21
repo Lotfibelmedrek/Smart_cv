@@ -2,9 +2,9 @@ import { PageTransition } from "@/components/layout/PageTransition";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const marketKpis = [
-  { label: "Top Skill", value: "Python" },
+  { label: "Top Sector", value: "Santé, IT, Finance…" },
   { label: "Avg Salary", value: "86k DA" },
-  { label: "Open Offers", value: "1247" },
+  { label: "Open Offers", value: "192" },
 ];
 
 export default function AlgerianMarketPage() {
@@ -12,7 +12,7 @@ export default function AlgerianMarketPage() {
     <PageTransition className="space-y-5">
       <section>
         <h1 className="text-3xl font-bold">Algerian Market</h1>
-        <p className="text-muted-foreground">Demand trends from active tech opportunities in Algeria.</p>
+        <p className="text-muted-foreground">Demand trends from active opportunities across every sector in Algeria.</p>
       </section>
 
       <Card className="rounded-xl border-border/70 bg-card/80 shadow-sm">
