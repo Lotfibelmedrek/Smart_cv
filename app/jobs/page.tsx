@@ -19,6 +19,7 @@ import { SkillBadge } from "@/components/ui/SkillBadge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDomain, getDomainLabel } from "@/lib/domains";
+import { normalizeText } from "@/lib/embeddings";
 import { cn } from "@/lib/utils";
 
 type Job = {
@@ -279,20 +280,22 @@ export default function JobsPage() {
       }
 
       if (normalizedQuery) {
-        const haystack = [
-          job.title,
-          job.company,
-          job.wilaya,
-          job.description,
-          job.skills.join(" "),
-          getDomainLabel(job.category, "fr"),
-          getDomainLabel(job.category, "en"),
-          getDomainLabel(job.category, "ar"),
-        ]
-          .join(" ")
-          .toLowerCase();
+        const haystack = normalizeText(
+          [
+            job.title,
+            job.company,
+            job.wilaya,
+            job.description,
+            job.skills.join(" "),
+            getDomainLabel(job.category, "fr"),
+            getDomainLabel(job.category, "en"),
+            getDomainLabel(job.category, "ar"),
+            getDomain(job.category)?.keywords.join(" ") ?? "",
+          ].join(" ")
+        );
 
-        if (!haystack.includes(normalizedQuery)) {
+        const tokens = normalizeText(normalizedQuery).split(/\s+/).filter(Boolean);
+        if (!tokens.every((token) => haystack.includes(token))) {
           return false;
         }
       }

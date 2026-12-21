@@ -65,6 +65,31 @@ describe("multi-domain jobs store", () => {
     expect(search[0].category).toBe("sante");
   });
 
+  it("matches multi-word searches across title, city and sector", async () => {
+    const nurseAlgiers = await searchJobs({ q: "infirmier alger", limit: 20 });
+    expect(nurseAlgiers.length).toBeGreaterThan(0);
+    expect(nurseAlgiers.every((job) => job.category === "sante" && job.wilaya === "Alger")).toBe(true);
+
+    const accountantBejaia = await searchJobs({ q: "comptable bejaia", limit: 20 });
+    expect(accountantBejaia.length).toBeGreaterThan(0);
+    expect(
+      accountantBejaia.every((job) => job.category === "finance" && job.wilaya === "Béjaïa")
+    ).toBe(true);
+
+    const nurseTlemcen = await searchJobs({ q: "infirmier tlemcen", limit: 20 });
+    expect(nurseTlemcen.length).toBe(0);
+  });
+
+  it("understands Arabic queries through sector keywords", async () => {
+    const nurses = await searchJobs({ q: "ممرض", limit: 50 });
+    expect(nurses.length).toBeGreaterThan(0);
+    expect(nurses.every((job) => job.category === "sante")).toBe(true);
+
+    const accountants = await searchJobs({ q: "محاسب", limit: 50 });
+    expect(accountants.length).toBeGreaterThan(0);
+    expect(accountants.every((job) => job.category === "finance")).toBe(true);
+  });
+
   it("exposes sector filter options and market stats per sector", async () => {
     const options = await getJobFilterOptions();
     expect(options.categories.length).toBeGreaterThanOrEqual(20);

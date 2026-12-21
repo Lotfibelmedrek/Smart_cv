@@ -7,6 +7,7 @@ import {
   DEFAULT_DOMAIN,
   DOMAINS,
   detectDomain,
+  getDomain,
   getDomainLabel,
   isDomainId,
 } from "@/lib/domains";
@@ -475,12 +476,16 @@ export async function searchJobs(filters: JobFilters = {}): Promise<JobRecord[]>
           getDomainLabel(job.category, "fr"),
           getDomainLabel(job.category, "en"),
           getDomainLabel(job.category, "ar"),
+          getDomain(job.category)?.keywords.join(" ") ?? "",
           job.description,
           job.skills.join(" "),
         ].join(" ")
       );
 
-      if (!haystack.includes(query)) {
+      // Chaque mot de la requête doit apparaître dans l'offre (« infirmier alger »
+      // trouve les offres d'infirmier à Alger, « comptable oran » celles à Oran).
+      const tokens = query.split(/\s+/).filter(Boolean);
+      if (!tokens.every((token) => haystack.includes(token))) {
         return false;
       }
     }

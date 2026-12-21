@@ -43,7 +43,7 @@ const TEXTS: Record<
     helpTitle: "Voici ce que je peux faire :",
     commands:
       "• /jobs <mots-clés> — chercher des offres (tous secteurs)\n• /match <compétences> — trouver les offres qui vous correspondent\n• /market — statistiques du marché de l'emploi algérien\n• /lang fr|en|ar — changer de langue",
-    tryExample: "Essayez : /jobs infirmier alger, /jobs comptable oran ou /jobs react",
+    tryExample: "Essayez : /jobs infirmier alger, /jobs comptable bejaia ou /jobs react",
     noResults: (query) =>
       `😕 Aucune offre trouvée pour « ${query} ».\nEssayez un autre mot-clé : santé, enseignant, comptable, commercial, BTP, développeur…`,
     found: (count, query) => `🔎 ${count} offre(s) pour « ${query} » :`,
@@ -65,7 +65,7 @@ const TEXTS: Record<
     helpTitle: "Here is what I can do:",
     commands:
       "• /jobs <keywords> — search offers (all sectors)\n• /match <skills> — find offers that fit you\n• /market — Algerian job market stats\n• /lang fr|en|ar — change language",
-    tryExample: "Try: /jobs nurse algiers, /jobs accountant oran or /jobs react",
+    tryExample: "Try: /jobs nurse algiers, /jobs accountant bejaia or /jobs react",
     noResults: (query) =>
       `😕 No offer found for “${query}”.\nTry another keyword: health, teacher, accountant, sales, construction, developer…`,
     found: (count, query) => `🔎 ${count} offer(s) for “${query}”:`,
@@ -87,7 +87,7 @@ const TEXTS: Record<
     helpTitle: "إليك ما يمكنني فعله:",
     commands:
       "• /jobs <كلمات> — البحث عن عروض (جميع القطاعات)\n• /match <مهارات> — إيجاد العروض المناسبة لك\n• /market — إحصاءات سوق العمل الجزائري\n• /lang fr|en|ar — تغيير اللغة",
-    tryExample: "جرّب: /jobs ممرض الجزائر أو /jobs محاسب وهران",
+    tryExample: "جرّب: /jobs ممرض أو /jobs محاسب أو /jobs react",
     noResults: (query) =>
       `😕 لا يوجد عرض لـ «${query}».\nجرّب كلمة أخرى: صحة، تعليم، محاسبة، تجارة، بناء، برمجة…`,
     found: (count, query) => `🔎 ${count} عرضًا لـ «${query}»:`,
