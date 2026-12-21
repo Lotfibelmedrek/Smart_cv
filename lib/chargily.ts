@@ -2,14 +2,21 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "crypto";
 
-const DEFAULT_API_BASE = "https://pay.chargily.dz/api/v2";
+const LIVE_API_BASE = "https://pay.chargily.net/api/v2";
+const TEST_API_BASE = "https://pay.chargily.net/test/api/v2";
 
 export function isChargilyEnabled() {
   return Boolean(process.env.CHARGILY_SECRET_KEY?.trim());
 }
 
 function getApiBase() {
-  return (process.env.CHARGILY_API_URL ?? DEFAULT_API_BASE).replace(/\/$/, "");
+  const configured = process.env.CHARGILY_API_URL?.trim();
+  if (configured) {
+    return configured.replace(/\/$/, "");
+  }
+
+  const secret = process.env.CHARGILY_SECRET_KEY?.trim() ?? "";
+  return secret.startsWith("test_") ? TEST_API_BASE : LIVE_API_BASE;
 }
 
 export async function createChargilyCheckout(input: {

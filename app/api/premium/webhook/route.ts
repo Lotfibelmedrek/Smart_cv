@@ -15,7 +15,8 @@ type ChargilyWebhook = {
 
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
-  const signature = request.headers.get("x-signature");
+  const signature =
+    request.headers.get("signature") ?? request.headers.get("x-signature");
 
   if (!verifyChargilySignature(rawBody, signature)) {
     return NextResponse.json({ error: "Invalid signature." }, { status: 401 });
