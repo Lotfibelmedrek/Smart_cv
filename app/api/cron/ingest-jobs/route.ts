@@ -3,7 +3,11 @@ import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 import { JobSourceError } from "@/lib/job-sources/types";
-import { ingestCareerjetJobs } from "@/lib/jobs-ingest";
+import {
+  ingestAllJobs,
+  ingestCareerjetJobs,
+  ingestEmploiticJobs,
+} from "@/lib/jobs-ingest";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -90,7 +94,20 @@ async function readOptions(request: NextRequest) {
   const pageSize = toOptionalNumber(rawPageSize);
   const dryRun = parseBoolean(body.dryRun ?? body.dry_run) || parseBoolean(searchParams.get("dryRun") ?? searchParams.get("dry_run"));
 
-  return { keywords, location, pages, pageSize, dryRun };
+  const rawSource = (
+    (typeof body.source === "string" ? body.source : undefined) ??
+    searchParams.get("source") ??
+    searchParams.get("src") ??
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  // Par défaut : toutes les sources (Emploitic gratuit + Careerjet si configuré).
+  // Si des mots-clés ou une localisation sont fournis sans source explicite,
+  // on cible Careerjet (seule source qui gère ces filtres).
+  const source = rawSource || (keywords || location ? "careerjet" : "all");
+
+  return { keywords, location, pages, pageSize, dryRun, source };
 }
 
 async function handle(request: NextRequest) {
@@ -115,8 +132,30 @@ async function handle(request: NextRequest) {
 
   try {
     const options = await readOptions(request);
-    const summary = await ingestCareerjetJobs(options);
-    return NextResponse.json({ ok: true, ...summary });
+
+    if (options.source === "emploitic") {
+      const summary = await ingestEmploiticJobs({ pages: options.pages, dryRun: options.dryRun });
+      return NextResponse.json({ ok: true, ...summary });
+    }
+
+    if (options.source === "careerjet") {
+      const summary = await ingestCareerjetJobs(options);
+      return NextResponse.json({ ok: true, ...summary });
+    }
+
+    if (options.source === "all") {
+      const summary = await ingestAllJobs(options);
+      return NextResponse.json(summary, { status: summary.ok ? 200 : 502 });
+    }
+
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "Source inconnue. Utilisez source=all, source=emploitic ou source=careerjet.",
+        code: "invalid_source",
+      },
+      { status: 400 }
+    );
   } catch (error) {
     if (error instanceof JobSourceError) {
       return NextResponse.json(

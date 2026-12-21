@@ -6,7 +6,12 @@ import {
   getCareerjetConfig,
   isCareerjetEnabled,
 } from "@/lib/job-sources/careerjet";
-import { JobSourceError, type ExternalJob } from "@/lib/job-sources/types";
+import {
+  fetchEmploiticPage,
+  getEmploiticConfig,
+  isEmploiticEnabled,
+} from "@/lib/job-sources/emploitic";
+import { JobSourceError, type ExternalJob, type ExternalJobPage } from "@/lib/job-sources/types";
 import {
   addInMemoryJobs,
   buildJobEmbedding,
@@ -18,9 +23,12 @@ const DEFAULT_PAGES = 2;
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGES = 10;
 const MAX_PAGE_SIZE = 100;
+const DEFAULT_EMPLOITIC_PAGES = 2;
+const MAX_EMPLOITIC_PAGES = 15;
 const PRUNE_AFTER_DAYS = 30;
 const INSERT_CHUNK_SIZE = 40;
-const SOURCE = "careerjet";
+const CAREERJET_SOURCE = "careerjet";
+const EMPLOITIC_SOURCE = "emploitic";
 
 export interface IngestOptions {
   /** Une ou plusieurs requêtes séparées par « | ». Vide = toutes les offres récentes. */
@@ -31,8 +39,28 @@ export interface IngestOptions {
   dryRun?: boolean;
 }
 
+export interface EmploiticIngestOptions {
+  pages?: number;
+  dryRun?: boolean;
+}
+
+export interface IngestSample {
+  title: string;
+  company: string;
+  wilaya: string;
+  contract_type: string;
+  level: string;
+  salary_min: number;
+  salary_max: number;
+  currency: string;
+  category: string;
+  posted_at: string;
+  url: string | null;
+  skills: string[];
+}
+
 export interface IngestSummary {
-  source: typeof SOURCE;
+  source: string;
   configured: boolean;
   dry_run: boolean;
   locale: string;
@@ -45,20 +73,29 @@ export interface IngestSummary {
   pruned: number;
   duration_ms: number;
   errors: string[];
-  sample: Array<{
-    title: string;
-    company: string;
-    wilaya: string;
-    contract_type: string;
-    level: string;
-    salary_min: number;
-    salary_max: number;
-    currency: string;
-    category: string;
-    posted_at: string;
-    url: string | null;
-    skills: string[];
-  }>;
+  sample: IngestSample[];
+}
+
+export interface SourceRun {
+  source: string;
+  status: "ok" | "skipped" | "error";
+  summary?: IngestSummary;
+  reason?: string;
+  code?: string;
+}
+
+export interface IngestAllSummary {
+  ok: boolean;
+  dry_run: boolean;
+  duration_ms: number;
+  totals: {
+    fetched: number;
+    inserted: number;
+    updated: number;
+    skipped: number;
+    pruned: number;
+  };
+  sources: SourceRun[];
 }
 
 function clampInt(value: unknown, fallback: number, min: number, max: number) {
@@ -117,6 +154,23 @@ function toJobRecord(job: ExternalJob): Omit<JobRecord, "id"> {
     url: job.url,
     posted_at: job.posted_at,
     category: job.category,
+  };
+}
+
+function toSample(job: ExternalJob): IngestSample {
+  return {
+    title: job.title,
+    company: job.company,
+    wilaya: job.wilaya,
+    contract_type: job.contract_type,
+    level: job.level,
+    salary_min: job.salary_min,
+    salary_max: job.salary_max,
+    currency: job.currency,
+    category: job.category,
+    posted_at: job.posted_at,
+    url: job.url,
+    skills: job.skills,
   };
 }
 
@@ -206,16 +260,70 @@ async function upsertDatabaseJobs(
     }
   }
 
-  const prune = await dbQuery(
-    "DELETE FROM smartcv_jobs WHERE source = $1 AND posted_at < CURRENT_DATE - ($2::int * INTERVAL '1 day')",
-    [SOURCE, PRUNE_AFTER_DAYS]
-  );
+  // Purge des offres expirées, source par source (on ne touche jamais aux
+  // offres du catalogue local « seed »).
+  let pruned = 0;
+  const sources = Array.from(new Set(jobs.map((job) => job.source)));
+  for (const source of sources) {
+    const prune = await dbQuery(
+      "DELETE FROM smartcv_jobs WHERE source = $1 AND posted_at < CURRENT_DATE - ($2::int * INTERVAL '1 day')",
+      [source, PRUNE_AFTER_DAYS]
+    );
+    pruned += prune.rowCount ?? 0;
+  }
 
-  return { inserted, updated, skipped, pruned: prune.rowCount ?? 0 };
+  return { inserted, updated, skipped, pruned };
+}
+
+async function persistCollected(
+  unique: ExternalJob[],
+  dryRun: boolean
+): Promise<{ inserted: number; updated: number; skipped: number; pruned: number }> {
+  if (dryRun) {
+    return { inserted: 0, updated: 0, skipped: unique.length, pruned: 0 };
+  }
+
+  if (isDatabaseEnabled()) {
+    return upsertDatabaseJobs(unique);
+  }
+
+  const result = addInMemoryJobs(unique.map(toJobRecord));
+  return { ...result, pruned: pruneInMemoryJobs(PRUNE_AFTER_DAYS) };
+}
+
+async function collectPages(
+  pages: number,
+  fetchPage: (page: number) => Promise<ExternalJobPage>
+): Promise<{ collected: ExternalJob[]; pagesFetched: number; errors: string[] }> {
+  const collected: ExternalJob[] = [];
+  const errors: string[] = [];
+  let pagesFetched = 0;
+
+  for (let page = 1; page <= pages; page += 1) {
+    try {
+      const result = await fetchPage(page);
+      pagesFetched += 1;
+      collected.push(...result.jobs);
+
+      if (result.jobs.length === 0 || page >= result.pages) {
+        break;
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (pagesFetched === 0) {
+        throw error;
+      }
+      errors.push(message);
+      break;
+    }
+  }
+
+  return { collected, pagesFetched, errors };
 }
 
 /**
  * Importe les offres Careerjet (Optioncarriere.dz) dans `smartcv_jobs`.
+ * Source payante optionnelle : nécessite CAREERJET_API_KEY.
  * Sans base configurée, les offres sont stockées en mémoire (dev/tests).
  */
 export async function ingestCareerjetJobs(options: IngestOptions = {}): Promise<IngestSummary> {
@@ -275,54 +383,139 @@ export async function ingestCareerjetJobs(options: IngestOptions = {}): Promise<
   }
 
   const unique = dedupeJobs(collected);
-  const summary: IngestSummary = {
-    source: SOURCE,
+  const persisted = await persistCollected(unique, dryRun);
+
+  return {
+    source: CAREERJET_SOURCE,
     configured: true,
     dry_run: dryRun,
     locale: config.locale,
     queries: queries.map((query) => query || "(toutes offres)"),
     pages_fetched: pagesFetched,
     fetched: collected.length,
-    inserted: 0,
-    updated: 0,
-    skipped: 0,
-    pruned: 0,
-    duration_ms: 0,
+    ...persisted,
+    duration_ms: Date.now() - startedAt,
     errors,
-    sample: unique.slice(0, 10).map((job) => ({
-      title: job.title,
-      company: job.company,
-      wilaya: job.wilaya,
-      contract_type: job.contract_type,
-      level: job.level,
-      salary_min: job.salary_min,
-      salary_max: job.salary_max,
-      currency: job.currency,
-      category: job.category,
-      posted_at: job.posted_at,
-      url: job.url,
-      skills: job.skills,
-    })),
+    sample: unique.slice(0, 10).map(toSample),
   };
+}
 
-  if (!dryRun) {
-    if (isDatabaseEnabled()) {
-      const result = await upsertDatabaseJobs(unique);
-      summary.inserted = result.inserted;
-      summary.updated = result.updated;
-      summary.skipped = result.skipped;
-      summary.pruned = result.pruned;
-    } else {
-      const result = addInMemoryJobs(unique.map(toJobRecord));
-      summary.inserted = result.inserted;
-      summary.updated = result.updated;
-      summary.skipped = result.skipped;
-      summary.pruned = pruneInMemoryJobs(PRUNE_AFTER_DAYS);
-    }
-  } else {
-    summary.skipped = unique.length;
+/**
+ * Importe les dernières offres Emploitic (gratuit, sans clé API).
+ * Lit uniquement les pages publiques de recherche, 2 pages par défaut.
+ */
+export async function ingestEmploiticJobs(
+  options: EmploiticIngestOptions = {}
+): Promise<IngestSummary> {
+  const startedAt = Date.now();
+  const config = getEmploiticConfig();
+  if (!config.enabled) {
+    throw new JobSourceError(
+      "Import Emploitic désactivé (EMPLOITIC_ENABLED=false).",
+      503,
+      "not_configured"
+    );
   }
 
-  summary.duration_ms = Date.now() - startedAt;
-  return summary;
+  const pages = clampInt(
+    options.pages ?? process.env.EMPLOITIC_PAGES,
+    DEFAULT_EMPLOITIC_PAGES,
+    1,
+    MAX_EMPLOITIC_PAGES
+  );
+  const dryRun = Boolean(options.dryRun);
+  const { collected, pagesFetched, errors } = await collectPages(pages, (page) =>
+    fetchEmploiticPage(page)
+  );
+  const unique = dedupeJobs(collected);
+  const persisted = await persistCollected(unique, dryRun);
+
+  return {
+    source: EMPLOITIC_SOURCE,
+    configured: true,
+    dry_run: dryRun,
+    locale: "fr_DZ",
+    queries: ["(dernières offres publiques Emploitic)"],
+    pages_fetched: pagesFetched,
+    fetched: collected.length,
+    ...persisted,
+    duration_ms: Date.now() - startedAt,
+    errors,
+    sample: unique.slice(0, 10).map(toSample),
+  };
+}
+
+/**
+ * Lance l'import de toutes les sources disponibles :
+ * - Emploitic (gratuit, toujours actif sauf EMPLOITIC_ENABLED=false) ;
+ * - Careerjet (uniquement si CAREERJET_API_KEY est configurée).
+ */
+export async function ingestAllJobs(options: IngestOptions = {}): Promise<IngestAllSummary> {
+  const startedAt = Date.now();
+  const dryRun = Boolean(options.dryRun);
+  const runs: SourceRun[] = [];
+
+  if (isEmploiticEnabled()) {
+    try {
+      const summary = await ingestEmploiticJobs({ pages: options.pages, dryRun });
+      runs.push({ source: EMPLOITIC_SOURCE, status: "ok", summary });
+    } catch (error) {
+      const code = error instanceof JobSourceError ? error.code : "internal_error";
+      runs.push({
+        source: EMPLOITIC_SOURCE,
+        status: "error",
+        code,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  } else {
+    runs.push({
+      source: EMPLOITIC_SOURCE,
+      status: "skipped",
+      reason: "EMPLOITIC_ENABLED=false",
+    });
+  }
+
+  if (isCareerjetEnabled()) {
+    try {
+      const summary = await ingestCareerjetJobs(options);
+      runs.push({ source: CAREERJET_SOURCE, status: "ok", summary });
+    } catch (error) {
+      const code = error instanceof JobSourceError ? error.code : "internal_error";
+      runs.push({
+        source: CAREERJET_SOURCE,
+        status: "error",
+        code,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  } else {
+    runs.push({
+      source: CAREERJET_SOURCE,
+      status: "skipped",
+      reason: "CAREERJET_API_KEY manquant (source payante optionnelle).",
+    });
+  }
+
+  const totals = runs.reduce(
+    (acc, run) => {
+      if (run.summary) {
+        acc.fetched += run.summary.fetched;
+        acc.inserted += run.summary.inserted;
+        acc.updated += run.summary.updated;
+        acc.skipped += run.summary.skipped;
+        acc.pruned += run.summary.pruned;
+      }
+      return acc;
+    },
+    { fetched: 0, inserted: 0, updated: 0, skipped: 0, pruned: 0 }
+  );
+
+  return {
+    ok: runs.some((run) => run.status === "ok"),
+    dry_run: dryRun,
+    duration_ms: Date.now() - startedAt,
+    totals,
+    sources: runs,
+  };
 }

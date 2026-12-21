@@ -150,18 +150,38 @@ export function extractWilaya(value: string): string | null {
     return null;
   }
 
-  const normalized = ` ${normalizeText(raw)} `;
+  // La ponctuation devient un espace pour que « Alger, Algérie » ou
+  // « Hydra, Daïra ..., Alger, Algérie » soient reconnus proprement.
+  const normalized = ` ${normalizeText(raw).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+
+  // On retient la wilaya connue la plus à droite dans le libellé : les APIs
+  // écrivent « Commune, Daïra, Wilaya, Algérie » (ex. « Bab El Oued, ...,
+  // Alger, Algérie » → Alger, et non la wilaya d'El Oued).
+  let best: { name: string; index: number; length: number } | null = null;
 
   for (const entry of NORMALIZED_WILAYAS) {
-    if (normalized.includes(` ${entry.normalized} `)) {
-      return entry.name;
+    const needle = entry.normalized;
+    const index = normalized.lastIndexOf(` ${needle} `);
+    if (
+      index >= 0 &&
+      (!best || index > best.index || (index === best.index && needle.length > best.length))
+    ) {
+      best = { name: entry.name, index, length: needle.length };
     }
   }
 
   for (const [alias, canonical] of Object.entries(WILAYA_ALIASES)) {
-    if (normalized.includes(` ${alias} `)) {
-      return canonical;
+    const index = normalized.lastIndexOf(` ${alias} `);
+    if (
+      index >= 0 &&
+      (!best || index > best.index || (index === best.index && alias.length > best.length))
+    ) {
+      best = { name: canonical, index, length: alias.length };
     }
+  }
+
+  if (best) {
+    return best.name;
   }
 
   const firstSegment = normalizeText(raw.split(/[,;/|–—-]/)[0] ?? "").trim();
