@@ -123,15 +123,25 @@ export function resolveIngestQueries(keywords?: string): string[] {
 }
 
 function dedupeJobs(jobs: ExternalJob[]): ExternalJob[] {
-  const seen = new Set<string>();
+  const seenUrls = new Set<string>();
+  const seenConflictKeys = new Set<string>();
   const result: ExternalJob[] = [];
 
   for (const job of jobs) {
-    const key = job.url ?? `${job.title}|${job.company}|${job.posted_at}`;
-    if (seen.has(key)) {
+    // Clé de l'index unique `smartcv_jobs_unique_offer (title, company, posted_at)` :
+    // deux offres identiques sur cette clé dans un même INSERT feraient échouer
+    // Postgres (« ON CONFLICT DO UPDATE command cannot affect row a second time »).
+    const conflictKey = `${job.title}|${job.company}|${job.posted_at}`;
+    if (seenConflictKeys.has(conflictKey)) {
       continue;
     }
-    seen.add(key);
+    if (job.url && seenUrls.has(job.url)) {
+      continue;
+    }
+    seenConflictKeys.add(conflictKey);
+    if (job.url) {
+      seenUrls.add(job.url);
+    }
     result.push(job);
   }
 

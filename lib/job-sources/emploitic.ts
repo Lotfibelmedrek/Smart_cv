@@ -308,7 +308,8 @@ export function parseEmploiticListing(html: string): ExternalJobPage {
     ? (searchResult.data as EmploiticRawJob[])
     : [];
   const urlByAlias = extractUrlByAlias(html);
-  const seen = new Set<string>();
+  const seenUrls = new Set<string>();
+  const seenConflictKeys = new Set<string>();
   const jobs: ExternalJob[] = [];
 
   for (const raw of rawJobs) {
@@ -316,11 +317,14 @@ export function parseEmploiticListing(html: string): ExternalJobPage {
     if (!job) {
       continue;
     }
-    const key = job.url ?? `${job.title}|${job.company}|${job.posted_at}`;
-    if (seen.has(key)) {
+    const conflictKey = `${job.title}|${job.company}|${job.posted_at}`;
+    if (seenConflictKeys.has(conflictKey) || (job.url && seenUrls.has(job.url))) {
       continue;
     }
-    seen.add(key);
+    seenConflictKeys.add(conflictKey);
+    if (job.url) {
+      seenUrls.add(job.url);
+    }
     jobs.push(job);
   }
 

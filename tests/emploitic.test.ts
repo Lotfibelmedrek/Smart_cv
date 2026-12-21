@@ -174,6 +174,29 @@ describe("Emploitic public listing parser", () => {
     );
   });
 
+  it("dedupes offers sharing the same (title, company, date) conflict key", () => {
+    const duplicate = {
+      ...RAW_NURSE,
+      id: "duplicate-id",
+      alias: "infirmier-alger-x2-copy",
+      company: { name: "Entreprise", sector: { label: "Santé" } },
+    };
+    const page = parseEmploiticListing(listingHtml([RAW_NURSE, duplicate], 2, 1));
+    expect(page.jobs).toHaveLength(1);
+    expect(page.jobs[0].url).toBe(
+      "https://www.emploitic.com/offres-d-emploi/sante/infirmier-alger-x1"
+    );
+
+    // Raw nurse is anonymous → company "Entreprise" ; on aligne le doublon.
+    const anonymousDuplicate = {
+      ...RAW_NURSE,
+      id: "duplicate-id-2",
+      alias: "infirmier-alger-x3-copy",
+    };
+    const page2 = parseEmploiticListing(listingHtml([RAW_NURSE, anonymousDuplicate], 2, 1));
+    expect(page2.jobs).toHaveLength(1);
+  });
+
   it("throws a clear error on invalid payloads", () => {
     expect(() => parseEmploiticListing("<html>blocked</html>")).toThrow(JobSourceError);
     try {
