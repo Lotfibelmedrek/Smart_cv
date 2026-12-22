@@ -44,7 +44,7 @@ function scoreColor(score: number) {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const profile = await getPublicProfileByToken(params.token);
   if (!profile) {
-    return { title: "Profil introuvable · Smart CV" };
+    return { title: "Profil introuvable · Smart CV", robots: { index: false, follow: false } };
   }
 
   const title = `${profile.displayName} — ${profile.targetRole ?? profile.level} · Smart CV`;
@@ -57,6 +57,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description,
     openGraph: { title, description, type: "profile" },
     twitter: { card: "summary", title, description },
+    // Profils partagés par lien / QR code : on évite l'indexation publique.
+    robots: { index: false, follow: false },
   };
 }
 
